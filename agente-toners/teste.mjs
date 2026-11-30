@@ -80,11 +80,15 @@ console.log('agente-toners: descoberta ok')
 
 // ---- aviso de IP mudado (rodada diária) ----
 const { compararIps, textoDoAviso } = await import('./diario.mjs')
+const NL = String.fromCharCode(10)
 const achado = (ip, serie) => `d   ${ip} · Lexmark MX · série ${serie} · preto 50%`
+const lida = (ip, resto = 'preto 9%') => `d a1 (${ip}): ${resto}`
+const dois = [achado('192.0.2.1', 'A'), achado('192.0.2.9', 'B')].join(NL)
 // a varredura perdeu uma que respondeu à leitura: não é mudança de IP
-assert.equal(textoDoAviso(compararIps('d a1 (192.0.2.1): preto 9%\nd b2 (192.0.2.2): preto 8%', achado('192.0.2.1', 'A'))), null)\nconst trocou = compararIps('d a1 (192.0.2.1): preto 9%
-d b2 (192.0.2.2): falhou — tempo', [achado('192.0.2.1', 'A'), achado('192.0.2.9', 'B')].join('\n'))
+assert.equal(textoDoAviso(compararIps([lida('192.0.2.1'), lida('192.0.2.2')].join(NL), achado('192.0.2.1', 'A'))), null)
+const trocou = compararIps([lida('192.0.2.1'), lida('192.0.2.2', 'falhou — tempo')].join(NL), dois)
 assert.deepEqual([trocou.sumidos, trocou.novos.map((n) => n.ip)], [['192.0.2.2'], ['192.0.2.9']])
 assert.match(textoDoAviso(trocou), /IP de impressora mudou/)
-assert.match(textoDoAviso(compararIps('d a1 (192.0.2.1): preto 9%', [achado('192.0.2.1', 'A'), achado('192.0.2.9', 'B')].join('\n'))), /não está no painel/)
-assert.equal(compararIps('d a1 (192.0.2.1): falhou — tempo', '').foraDaRede, true)\nconsole.log('agente-toners: aviso de IP ok')
+assert.match(textoDoAviso(compararIps(lida('192.0.2.1'), dois)), /não está no painel/)
+assert.equal(compararIps(lida('192.0.2.1', 'falhou — tempo'), '').foraDaRede, true)
+console.log('agente-toners: aviso de IP ok')
