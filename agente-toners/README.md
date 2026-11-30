@@ -33,6 +33,13 @@ reconhecida pelo número de série; o que a TI editar na tela não é sobrescrit
    node agente.mjs                # fica rodando (consulta a cada 30 minutos)
    ```
 
+## Leitura diária com aviso de IP
+
+`node diario.mjs` lê os níveis e, se alguma impressora mudou de IP (ou apareceu uma nova), mostra uma caixa de
+aviso. **Não altera o painel**: a TI atualiza no Inventário. Agendado no Windows como a tarefa
+`ISV - Leitura de toners` (todo dia às 9h; se o computador estiver desligado, roda quando ligar). Precisa do
+usuário com a sessão aberta e na rede das impressoras. Registro em `%LOCALAPPDATA%\isv-toners\diario.log`.
+
 ## Opções
 
 | Opção | O que faz |
