@@ -3199,6 +3199,35 @@ async function test(name, fn) {
     assert.strictEqual((await ia(A, { ...ok, url: 'https://clickup-attachments.com.evil.com/b.png' })).status, 400);
     assert.strictEqual((await ia(A, { ...ok, chamado_id: 'nao-existe' })).status, 404);
   });
+  await test('import-chamados: só admin, valida, dryRun não grava, importa com id e datas originais, é idempotente', async () => {
+    const aEnv = { ...env, SUBSCRIPTIONS: makeMockKV(), CHAMADOS_DB: freshD1() };
+    const A = { 'X-Admin-Secret': 'admin-secret' };
+    const imp = (h, b) => worker.fetch(req('POST', '/admin/import-chamados', { headers: h, body: JSON.stringify(b) }), aEnv);
+    const base = { id: 'abc123x', name: 'Impressora sem tinta', description: 'detalhe', status: 'encerrado', priority: 1, tipo: 1, setor: 8,
+      solicitante: 'Fulana', solucao: 'feito', assignee_ids: [200498355], date_created: 1790000000000, date_closed: 1790003600000 };
+    const aberto = { id: 'def456y', name: 'Outro', status: 'aberto', priority: 3, solicitante: 'Ciclana', assignee_ids: [], date_created: 1790100000000 };
+    assert.strictEqual((await imp({}, { chamados: [base] })).status, 403);
+    assert.strictEqual((await imp(A, { chamados: [] })).status, 400);
+    assert.strictEqual((await imp(A, { chamados: [{ ...base, status: 'qualquer' }] })).status, 400);
+    assert.strictEqual((await imp(A, { chamados: [{ ...base, priority: 4 }] })).status, 400);
+    assert.strictEqual((await imp(A, { chamados: [{ ...base, date_closed: null }] })).status, 400);
+    assert.strictEqual((await imp(A, { chamados: [base, base] })).status, 400);
+    const seco = await (await imp(A, { dryRun: true, chamados: [base, aberto] })).json();
+    assert.deepStrictEqual(seco.entrariam.sort(), ['abc123x', 'def456y']);
+    assert.strictEqual((await aEnv.CHAMADOS_DB.prepare('SELECT COUNT(*) AS n FROM chamados').first()).n, 0, 'dryRun não grava');
+    const r = await (await imp(A, { chamados: [aberto, base] })).json();
+    assert.deepStrictEqual(r.inseridos.sort(), ['abc123x', 'def456y']);
+    const l = await aEnv.CHAMADOS_DB.prepare('SELECT id, numero, date_created, date_closed, assignee_id, setor FROM chamados ORDER BY numero').all();
+    assert.deepStrictEqual(l.results.map(x => [x.id, x.numero]), [['abc123x', 1], ['def456y', 2]], 'numera pela data de criação');
+    assert.strictEqual(l.results[0].date_created, 1790000000000);
+    assert.strictEqual(l.results[0].date_closed, 1790003600000);
+    assert.strictEqual(l.results[0].assignee_id, 200498355);
+    const ass = await aEnv.CHAMADOS_DB.prepare('SELECT chamado_id, assignee_id FROM chamado_assignees').all();
+    assert.deepStrictEqual(ass.results.map(x => [x.chamado_id, x.assignee_id]), [['abc123x', 200498355]]);
+    const de_novo = await (await imp(A, { chamados: [aberto, { ...base, name: 'MUDOU' }] })).json();
+    assert.deepStrictEqual(de_novo.jaExistiam.sort(), ['abc123x', 'def456y']);
+    assert.strictEqual((await aEnv.CHAMADOS_DB.prepare("SELECT name FROM chamados WHERE id = 'abc123x'").first()).name, 'Impressora sem tinta', 'não sobrescreve');
+  });
   // ---------------- Banco que nunca rodou a migração do inventário (24/11/2026) ----------------
   // Bug de produção: o código foi publicado antes da migração e as abas Inventário e Toners ficaram
   // "Não foi possível carregar". Agora as rotas criam o esquema sozinhas no primeiro uso.

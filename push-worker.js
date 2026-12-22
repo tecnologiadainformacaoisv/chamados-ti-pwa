@@ -286,6 +286,7 @@ async function routeRequest(request, env, ctx) {
       if (resetSenhaMatch) return handleAdminResetSenha(request, env, resetSenhaMatch[1]);
       if (pathname === '/admin/migrate-schema-anexos') return handleAdminMigrateSchemaAnexos(request, env);
       if (pathname === '/admin/import-anexo-url') return handleAdminImportAnexoUrl(request, env);
+      if (pathname === '/admin/import-chamados') return handleAdminImportChamados(request, env);
       if (pathname === '/admin/subscribe/test') return handleAdminSubscribeTest(request, env);
       if (pathname === '/admin/subscribe') return handleAdminSubscribe(request, env);
       if (pathname === '/admin/tasks') return handleAdminCreateTask(request, env);
@@ -4443,6 +4444,62 @@ async function handleAdminImportAnexoUrl(request, env) {
     return jsonRes({ error: 'não foi possível salvar o anexo' }, 500);
   }
   return jsonRes({ ok: true, size: size ?? bytes.byteLength });
+}
+
+// POST /admin/import-chamados — importação ÚNICA dos chamados que ficaram só na ClickUp (22/12/2026).
+// Mantém o id da ClickUp (como os 500+ já migrados) e as datas originais. Idempotente: quem já existe
+// é pulado, sem alterar. `dryRun: true` só valida e devolve o que entraria. Só admin. Remover depois de usar.
+// Body: { dryRun?, chamados: [{ id, name, description?, status, priority(1-3), tipo?, setor?, solicitante,
+//   solucao?, assignee_ids?[], date_created, date_closed?, start_date?, due_date? }] } (no máximo 100).
+async function handleAdminImportChamados(request, env) {
+  if (!(await isAdmin(request, env))) return unauthorized();
+  let body;
+  try { body = await request.json(); } catch { return jsonRes({ error: 'corpo inválido' }, 400); }
+  const lista = body && body.chamados;
+  if (!Array.isArray(lista) || lista.length === 0 || lista.length > 100) return jsonRes({ error: 'chamados: lista de 1 a 100' }, 400);
+  const inteiro = (v) => v === null || v === undefined || Number.isInteger(v);
+  const erros = [];
+  lista.forEach((c, i) => {
+    const r = [];
+    if (!c || typeof c.id !== 'string' || !/^[A-Za-z0-9]{3,40}$/.test(c.id)) r.push('id');
+    if (!c || typeof c.name !== 'string' || !c.name.trim()) r.push('name');
+    if (!c || !D1_VALID_STATUSES.includes(c.status)) r.push('status');
+    if (!c || ![1, 2, 3].includes(c.priority)) r.push('priority');
+    if (!c || typeof c.solicitante !== 'string' || !c.solicitante.trim()) r.push('solicitante');
+    if (!c || !Number.isInteger(c.date_created) || c.date_created <= 0) r.push('date_created');
+    if (c && !(inteiro(c.tipo) && inteiro(c.setor) && inteiro(c.date_closed) && inteiro(c.start_date) && inteiro(c.due_date))) r.push('numeros');
+    if (c && c.assignee_ids !== undefined && !(Array.isArray(c.assignee_ids) && c.assignee_ids.every(Number.isInteger))) r.push('assignee_ids');
+    if (c && c.status === 'encerrado' && !c.date_closed) r.push('date_closed (encerrado exige)');
+    if (r.length) erros.push({ indice: i, id: c && c.id, campos: r });
+  });
+  if (new Set(lista.map(c => c && c.id)).size !== lista.length) erros.push({ campos: ['id repetido na lista'] });
+  if (erros.length) return jsonRes({ error: 'validação falhou', erros }, 400);
+
+  const novos = [], jaExistiam = [];
+  for (const c of lista) {
+    const ja = await env.CHAMADOS_DB.prepare('SELECT 1 FROM chamados WHERE id = ?').bind(c.id).first();
+    (ja ? jaExistiam : novos).push(c.id);
+  }
+  if (body.dryRun) return jsonRes({ dryRun: true, entrariam: novos, jaExistiam });
+
+  const agora = Date.now();
+  const ordenados = lista.filter(c => novos.includes(c.id)).sort((x, y) => x.date_created - y.date_created);
+  const statements = [];
+  for (const c of ordenados) {
+    statements.push(env.CHAMADOS_DB.prepare(
+      `INSERT OR IGNORE INTO chamados (id, name, description, status, priority, tipo, setor, solicitante, email, solucao,
+         assignee_id, due_date, date_created, date_closed, start_date, created_at, updated_at, numero)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, (SELECT COALESCE(MAX(numero), 0) + 1 FROM chamados))`
+    ).bind(c.id, c.name.trim(), c.description ?? null, c.status, c.priority, c.tipo ?? null, c.setor ?? null,
+      c.solicitante.trim(), c.solucao ?? null, (c.assignee_ids && c.assignee_ids[0]) ?? null, c.due_date ?? null,
+      c.date_created, c.date_closed ?? null, c.start_date ?? null, agora, c.date_closed ?? c.date_created));
+    statements.push(...buildSetAssigneesStatements(env, c.id, c.assignee_ids || []));
+  }
+  if (statements.length) {
+    try { await env.CHAMADOS_DB.batch(statements); }
+    catch (err) { return jsonRes({ error: `importação falhou, nada foi gravado: ${err.message}` }, 500); }
+  }
+  return jsonRes({ ok: true, inseridos: novos, jaExistiam });
 }
 
 // =====================================================================
