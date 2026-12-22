@@ -15,7 +15,7 @@
 - `CHANGELOG.md` criado, gerado das 134 tags e commits (`feat`, `fix`, `refactor`).
 - `SESSAO-2026-11-11.md` movido para `docs/historico/`; este arquivo passa a ser `docs/sessao.md`.
 - **Correção:** o push disparou o deploy do front (E2E e deploy verdes, site 200) porque `frontend/README.md` está dentro de `frontend/**`. Mesmo código, nada mudou no ar. Só `.md` fora de `frontend/` não dispara.
-- **Conferência ClickUp x D1 (só leitura):** D1 551 chamados; ClickUp 549; 25 da ClickUp sem o mesmo ID no D1 (21 sem equivalente por título, 3 abertos). A ClickUp ainda recebe chamados. Cortar o vínculo ficou **adiado**.
+- **Conferência ClickUp x D1 (só leitura):** D1 551 chamados; ClickUp 549; 25 da ClickUp sem o mesmo ID no D1 (21 sem equivalente por título, 3 abertos). A ClickUp ainda recebe chamados. **Atualização (mesma tarde):** os 24 foram importados para o D1 (rota temporária `/admin/import-chamados`, deploy do Worker verificado, simulação antes, backup local antes). D1 agora 576 chamados. Faltam comentários (391 em 160 chamados) e anexos; depois, desligar a origem na ClickUp e remover as rotas temporárias.
 
 ## Decisões
 
@@ -27,7 +27,8 @@
 
 - 🔴 Remover a rota temporária `/admin/import-anexo-url` do Worker (muda `push-worker.js` e publica o Worker: avisar antes).
 - 🟡 Nomes reais dos operadores no código (`frontend/src/lib/constants.ts`, `push-worker.js`, testes E2E) em repositório público: mover para tabela no D1; exige janela e testes.
-- 🔴 Trazer da ClickUp os 21 chamados que faltam (e anexos/comentários) **com confirmação do usuário**; só então desligar a origem e a automação `/webhook` e tirar os restos de ClickUp do código.
+- 🔴 ClickUp: decidir o destino dos 391 comentários e dos anexos; usuário desliga a origem e a automação `/webhook`; remover `/admin/import-chamados`, `/admin/import-anexo-url` e os restos de ClickUp do código.
+- 🟡 O D1 mistura duas numerações de setor (antiga de 9 e a nova da ClickUp com Educação Permanente): conferir e corrigir os rótulos de setor dos chamados existentes.
 - 🟡 Redesign mobile aguardando ok do usuário.
 - 🟡 Agente de toners permanente e IP fixo das impressoras.
 - 💡 Arquivar o front antigo da raiz (fase 4, em espera pela diretoria).
