@@ -1,41 +1,52 @@
-# Chamados de TI — ISV
+# Chamados de TI
 
-PWA de abertura e acompanhamento de chamados de suporte técnico do **Instituto São Vicente (ISV)**. Funciona direto no navegador, **sem backend próprio** — a persistência é feita via **API do ClickUp** (lista `901324490220`), com notificações push via Cloudflare Worker.
+Canal formal para os colaboradores do Instituto São Vicente (ISV) abrirem e acompanharem chamados de suporte à TI, e painel de gestão para a equipe de TI. Em produção desde novembro de 2026.
 
-**Stack:** HTML + CSS + JS vanilla · Service Worker (offline) · API REST do ClickUp · Web Push.
+- **No ar:** <https://chamados.institutosaovicente.com.br/> (solicitante) e `/admin.html` (painel da TI, instalável como app).
+- **Versão atual:** ver `frontend/package.json` e o [CHANGELOG](CHANGELOG.md).
 
-## Estrutura
+## Como funciona
 
-```
-projeto-chamados-ti-pwa/
-├── README.md       ← este arquivo
-├── CLAUDE.md       ← contexto para o Claude Code
-├── index.html      ← UI única (SPA sem roteador)
-├── sw.js           ← service worker (escopo raiz)
-├── push-worker.js  ← fonte do Cloudflare Worker de push (deploy separado)
-├── manifest.json   ← manifesto PWA
-├── css/style.css   ← estilos
-├── js/app.js       ← lógica: state, API ClickUp, render, eventos
-└── assets/         ← ícones e logo (svg)
-```
+| Camada | Tecnologia |
+|---|---|
+| Front | React + TypeScript + Vite + Tailwind/shadcn, em `frontend/` (duas páginas: solicitante e admin) |
+| API | Cloudflare Worker em `push-worker.js` (config em `wrangler.toml`) |
+| Dados | Cloudflare D1 (chamados, solicitantes, eventos, equipamentos; schema em `d1/schema.sql`), R2 (anexos) e KV (sessões e inscrições push) |
+| Avisos | Web Push (VAPID) para solicitante e para a TI |
+| Toners | `agente-toners/`: leitura diária dos contadores das impressoras, roda em computador da TI |
 
-> Os entrypoints (`index.html`, `sw.js`, `manifest.json`, `push-worker.js`) ficam na raiz por exigência do escopo do Service Worker e do GitHub Pages.
-
-## Como usar / desenvolver
-
-Servir a pasta (o SW exige `http`, não funciona em `file://`):
+## Desenvolver
 
 ```bash
-python -m http.server 8000
-# acesse http://localhost:8000
+# testes do Worker, da camada de dados e do app antigo (sem dependências)
+npm test
+
+# front-end
+cd frontend
+npm ci
+npm run dev:tudo        # front + backend local de demonstração
+npm run lint && npm run build
+npm run test:e2e        # Playwright
 ```
 
-A API key do ClickUp é digitada na primeira vez (guardada em `localStorage`) ou passada via `?key=...`.
+O Node precisa estar instalado. Nenhum segredo fica no repositório: os do Worker são configurados na Cloudflare (`wrangler secret put`) e os do pipeline, como secrets do GitHub.
 
-## Notificações push
+## Publicação
 
-Arquitetura: browser → Cloudflare Worker (`chamados-ti-push.tecnologiadainformacao-isv.workers.dev`) → Web Push, acionado por automação do ClickUp na mudança de status. As chaves de status em `js/app.js` (`STATUS_MAP`) devem ficar idênticas a `NOTIFY_STATUSES` em `push-worker.js`.
+Automática ao dar push na `main`:
 
----
+- mudou `frontend/**` → `deploy-frontend.yml` publica no GitHub Pages;
+- mudou `push-worker.js` ou `wrangler.toml` → `deploy-worker.yml` publica o Worker.
 
-Versionamento: [Semantic Versioning](https://semver.org/lang/pt-BR/) (versão atual em `<meta name="app-version">` e `APP_VERSION` no `sw.js`) · Commits: [Conventional Commits](https://www.conventionalcommits.org/pt-br/)
+Mudanças só de documentação não disparam publicação.
+
+## Documentação
+
+- [`CLAUDE.md`](CLAUDE.md): regras de trabalho, infraestrutura e pendências (lido pelo Claude Code).
+- [`docs/sessao.md`](docs/sessao.md): estado da última sessão.
+- [`docs/historico/`](docs/historico/): decisões e registros antigos.
+- Padrões do ambiente de TI do ISV: pasta `Desenvolvimento/` (fora deste repositório).
+
+Versionamento [SemVer](https://semver.org/lang/pt-BR/) · commits [Conventional Commits](https://www.conventionalcommits.org/pt-br/).
+
+> A raiz ainda contém `index.html`, `admin.html`, `js/`, `css/`, `sw.js` e `manifest.json` do front antigo (retirado da produção em agosto/2026, mantido como rollback).

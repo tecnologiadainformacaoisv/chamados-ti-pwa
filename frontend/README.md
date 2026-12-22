@@ -1,11 +1,8 @@
-# Chamados de TI — Front-end (React)
+# Chamados de TI: front-end (React)
 
-Reescrita em React do painel de admin (`admin.html`/`admin.js` na raiz do
-repositório) — parte do roadmap de modernização documentado em `CLAUDE.md`.
+Código de produção desde agosto/2026 (build MPA: `index.html` do solicitante e `admin.html` da TI), publicado por `.github/workflows/deploy-frontend.yml`. Contexto geral, regras e infraestrutura: `../README.md` e `../CLAUDE.md`.
 
-**Status: Fase F1 (setup) — só o shell visual, sem dados reais ainda.**
-`admin.html` continua sendo o painel de admin em produção; nada aqui está
-publicado ou ligado a nada além de um ambiente local.
+Scripts: `npm run dev:tudo` (front + backend local), `npm run lint`, `npm run build`, `npm run test:e2e`.
 
 ## Stack
 
