@@ -19,10 +19,10 @@ PWA de abertura e acompanhamento de chamados de suporte técnico do **Instituto 
 Este projeto faz parte da pasta `Desenvolvimento/`, que reúne os sistemas do Instituto São Vicente (ISV). Padrões compartilhados ficam em:
 
 - **Comandos e agentes:** `~/.claude/` — `/atualizar`, `/encerrar`, agente `revisor`
-- **Assets/estilos/componentes comuns:** `../shared/`
+- **Assets/estilos/componentes comuns:** `Desenvolvimento/shared/`
 - **Referência de comandos:** `Desenvolvimento/docs/padroes/comandos-claude.md`
 
-> ⚠️ **NÃO ler nem indexar as pastas dos outros projetos** (`projeto-*`, `pessoal-*`) a menos que explicitamente solicitado.
+> ⚠️ **NÃO ler nem indexar as pastas dos outros projetos** (`Desenvolvimento/sistemas/`) a menos que explicitamente solicitado.
 
 ---
 
