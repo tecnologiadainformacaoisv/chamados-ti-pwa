@@ -14,7 +14,8 @@
 - `README.md` e `frontend/README.md` atualizados (estavam descrevendo a versão vanilla com ClickUp).
 - `CHANGELOG.md` criado, gerado das 134 tags e commits (`feat`, `fix`, `refactor`).
 - `SESSAO-2026-11-11.md` movido para `docs/historico/`; este arquivo passa a ser `docs/sessao.md`.
-- Mudar só `docs/`, `*.md` e a raiz não dispara os deploys (só `frontend/**`, `push-worker.js` e `wrangler.toml`).
+- **Correção:** o push disparou o deploy do front (E2E e deploy verdes, site 200) porque `frontend/README.md` está dentro de `frontend/**`. Mesmo código, nada mudou no ar. Só `.md` fora de `frontend/` não dispara.
+- **Conferência ClickUp x D1 (só leitura):** D1 551 chamados; ClickUp 549; 25 da ClickUp sem o mesmo ID no D1 (21 sem equivalente por título, 3 abertos). A ClickUp ainda recebe chamados. Cortar o vínculo ficou **adiado**.
 
 ## Decisões
 
@@ -26,7 +27,7 @@
 
 - 🔴 Remover a rota temporária `/admin/import-anexo-url` do Worker (muda `push-worker.js` e publica o Worker: avisar antes).
 - 🟡 Nomes reais dos operadores no código (`frontend/src/lib/constants.ts`, `push-worker.js`, testes E2E) em repositório público: mover para tabela no D1; exige janela e testes.
-- 🟡 Conferir se faltam dados da ClickUp (≥4 chamados encerrados após 16/10, 5 anexos, comentários). Quem decide: o usuário.
+- 🔴 Trazer da ClickUp os 21 chamados que faltam (e anexos/comentários) **com confirmação do usuário**; só então desligar a origem e a automação `/webhook` e tirar os restos de ClickUp do código.
 - 🟡 Redesign mobile aguardando ok do usuário.
 - 🟡 Agente de toners permanente e IP fixo das impressoras.
 - 💡 Arquivar o front antigo da raiz (fase 4, em espera pela diretoria).

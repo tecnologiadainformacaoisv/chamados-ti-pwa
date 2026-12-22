@@ -11,7 +11,7 @@
 Canal formal para o colaborador abrir e acompanhar chamados de suporte à TI, com prioridade e prazo (SLA) automáticos, e painel de gestão para a TI. Substitui o pedido informal por WhatsApp. Área: TI. Dono do sistema: TI. Responsável: responsável de TI.
 
 - **Produção:** v1.56.2 (26/11/2026) em `https://chamados.institutosaovicente.com.br/` (GitHub Pages por Actions). Painel da TI: `/admin.html` (PWA instalável, com contador de abertos no ícone).
-- **Stack:** front React + TypeScript + Vite (`frontend/`, build MPA com `index.html` do solicitante e `admin.html` da TI); back é um **Cloudflare Worker** (`push-worker.js`) com **D1** (chamados, solicitantes, eventos, equipamentos), **R2** (anexos) e **KV** (sessões, senhas, inscrições push). Push pelo Web Push (VAPID). A ClickUp foi desligada em 13/08/2026; não é mais chamada por nenhuma rota.
+- **Stack:** front React + TypeScript + Vite (`frontend/`, build MPA com `index.html` do solicitante e `admin.html` da TI); back é um **Cloudflare Worker** (`push-worker.js`) com **D1** (chamados, solicitantes, eventos, equipamentos), **R2** (anexos) e **KV** (sessões, senhas, inscrições push). Push pelo Web Push (VAPID). O Worker não chama mais a ClickUp (desde 13/08/2026), **mas a lista da ClickUp ainda recebe chamados e não foi esvaziada** (ver Pendências).
 - **Repositório:** `tecnologiadainformacaoisv/chamados-ti-pwa` (**público**: nada de IP, série de equipamento, nome de pessoa ou chave), branch `main`.
 - **Estrutura:** `frontend/` (código de produção), `push-worker.js` + `wrangler.toml` (Worker), `d1/schema.sql`, `tests/` (4 suítes, `npm test` na raiz), `frontend/e2e/` (Playwright), `agente-toners/` (leitura diária de toners, roda no Windows), `docs/`. **Fora do padrão:** `index.html`, `admin.html`, `js/`, `css/`, `sw.js` e `manifest.json` na raiz são o front antigo, **retirado da produção em 12/08/2026** e mantido como caminho de rollback. Arquivar é a fase 4, em espera (ver Pendências).
 - Padrões comuns em `Desenvolvimento/shared/`; comandos em `Desenvolvimento/docs/padroes/comandos-claude.md`. **Não ler as pastas de outros sistemas** sem pedido.
@@ -28,7 +28,7 @@ Canal formal para o colaborador abrir e acompanhar chamados de suporte à TI, co
 ## Infraestrutura
 
 - **Worker:** `chamados-ti-push`. Deploy automático por `.github/workflows/deploy-worker.yml` ao mudar `push-worker.js` ou `wrangler.toml` na `main` (secrets do repositório: token e conta da Cloudflare). `wrangler.toml` tem `keep_vars = true`; não tirar (já causou incidente).
-- **Front:** `.github/workflows/deploy-frontend.yml` ao mudar `frontend/**`. Pages em modo `workflow`. Mudança só em docs **não** dispara nenhum deploy.
+- **Front:** `.github/workflows/deploy-frontend.yml` ao mudar `frontend/**`. Pages em modo `workflow`. **Atenção:** qualquer arquivo dentro de `frontend/` (até um README) dispara o deploy; arquivos fora de `frontend/`, `push-worker.js` e `wrangler.toml` não.
 - **Segredos do Worker (manuais, nunca no front):** `ADMIN_SECRET`, `SUBSCRIBE_SECRET`, `VAPID_PRIVATE_JWK`, chaves por operador. `APP_SHARED_SECRET` e `VAPID_PUBLIC_KEY` são públicos por desenho.
 - **Interruptor:** módulo Solicitações desligado no ISV (`SOLICITACOES_ATIVO` ausente = 404 nas rotas).
 - **Tarefa agendada** "ISV - Leitura de toners" (diária 9h) usa `agente-toners/diario.mjs`; depende do caminho da pasta.
@@ -47,7 +47,7 @@ Canal formal para o colaborador abrir e acompanhar chamados de suporte à TI, co
 
 - 🔴 Rota temporária `/admin/import-anexo-url` ainda publicada: remover.
 - 🟡 Operadores estão fixos no código (`frontend/src/lib/constants.ts` e `push-worker.js`, com nomes reais, em repositório público). Mover para tabela no D1 (já avaliado: risco alto, exige janela).
-- 🟡 Dados que não vieram da ClickUp: ≥4 chamados encerrados após 16/10, 5 anexos, comentários. Trazer exige confirmação.
+- 🔴 **Não cortar a ClickUp ainda.** Conferido em 22/12/2026 (só leitura): D1 tem 551 chamados; a lista da ClickUp tem 549, dos quais **25 não estão no D1 por ID** (4 têm título igual no D1, 21 não têm equivalente; 3 estão abertos). Criados de agosto a dezembro: a ClickUp segue recebendo chamados por fora do app. Faltam ainda anexos e comentários. Trazer os 21 exige confirmação (grava no banco de produção); depois, desligar a origem que cria chamados lá e a automação do `/webhook`.
 - 🟡 Agente de toners permanente e IP fixo nas impressoras.
 - 💡 Fase 4 (em espera pela diretoria): arquivar o front antigo da raiz; 4 comentários de código citam `_ux-design/`.
 - 💡 Inventário de TI independente (`inventario-ti`) deve entrar aqui (decisão D5 no portfólio).
