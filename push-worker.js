@@ -45,7 +45,7 @@ const TIPO_FIELD_ID         = '47e475fe-e911-40cd-b4a2-23625fbf57f1';
 const SETOR_FIELD_ID        = 'c1ca88de-4b01-4933-93ff-24494bed59e2';
 const SOLUCAO_FIELD_ID      = '16144175-845e-4e3c-baaa-a2517325cd43';
 const EMAIL_FIELD_ID        = '2d8d4780-1d48-44dc-b605-0b5dd76c9d0f';
-const VAPID_SUBJECT         = 'mailto:contato@exemplo.invalid';
+const VAPID_SUBJECT         = 'https://chamados.institutosaovicente.com.br';
 
 // Nome da prioridade (como a ClickUp devolve em task.priority.priority) -> número usado
 // no schema D1 (mesma escala de CATEGORIA_PRIORIDADE/PRIORITY em app.js: 1 Urgente, 2 Alta,
