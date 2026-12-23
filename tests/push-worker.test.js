@@ -46,6 +46,8 @@ function makeD1FromSqlite(db) {
 function freshD1() {
   const db = new DatabaseSync(':memory:');
   db.exec(fs.readFileSync(path.join(__dirname, '..', 'd1', 'schema.sql'), 'utf8'));
+  // Nomes dos operadores vêm do D1 (não ficam no código): semeia os dois de teste.
+  db.exec("INSERT INTO operadores (id, nome) VALUES (170628721, 'Operador A'), (200498355, 'Operador B')");
   return makeD1FromSqlite(db);
 }
 
@@ -151,7 +153,7 @@ async function test(name, fn) {
   const { default: worker, d1GetChamado, d1SetAssignees, d1CreateSolicitante, d1ListAnexos, d1CreateChamado, d1ListEventos, competenciaAtual, alertarSla, lembrarNaoAceitos } = await import(workerPath);
 
   // Regra de 2026-11-24: todo chamado nasce com exatamente um operador. Os testes antigos criam
-  // chamado sem se importar com isso, então este adaptador completa o corpo com o Everson quando
+  // chamado sem se importar com isso, então este adaptador completa o corpo com o Operador A quando
   // o teste não mandou atendente. Os testes da regra em si usam o header X-Test-Raw (sem adaptar).
   const fetchReal = worker.fetch.bind(worker);
   worker.fetch = async (request, env2, ctx) => {
@@ -1560,12 +1562,12 @@ async function test(name, fn) {
     assert.strictEqual(tasks[0].id, 'task-ariele-1');
   });
   await test('filtro por operador (assignee) funciona', async () => {
-    // Desde 2026-11-24 o painel só lista os chamados da própria pessoa (admin = Henrique):
+    // Desde 2026-11-24 o painel só lista os chamados da própria pessoa (admin = Operador B):
     // o filtro da URL não abre os do outro operador.
     const res = await worker.fetch(req('GET', '/admin/tasks?operador=170628721', { headers: { 'X-Admin-Secret': adminEnv.ADMIN_SECRET } }), adminEnv);
     const { tasks } = await res.json();
     assert.ok(tasks.length >= 1);
-    assert.ok(tasks.every(t => t.assignees.some(a => a.id === 200498355)), 'só chamados do Henrique');
+    assert.ok(tasks.every(t => t.assignees.some(a => a.id === 200498355)), 'só chamados do Operador B');
   });
   await test('filtro por setor (orderindex) funciona', async () => {
     const res = await worker.fetch(req('GET', '/admin/tasks?setor=0', { headers: { 'X-Admin-Secret': adminEnv.ADMIN_SECRET } }), adminEnv);
@@ -1635,15 +1637,15 @@ async function test(name, fn) {
     assert.strictEqual(data.sla.dentroDoSlaPercent, 50);
     assert.strictEqual(data.sla.atrasadoPercent, 50);
 
-    // Só o chamado do Michael tem start_date+date_closed -> só Everson entra na média.
-    const everson = data.tempoMedioPorOperador['200498355'];
-    assert.ok(everson, 'Everson deveria aparecer no tempo médio de atendimento');
+    // Só o chamado do Michael tem start_date+date_closed -> só Operador A entra na média.
+    const opA = data.tempoMedioPorOperador['200498355'];
+    assert.ok(opA, 'Operador A deveria aparecer no tempo médio de atendimento');
     // D1 não guarda nome de operador, só o id (diferente da versão ClickUp-based, que
     // tinha `a.username` de graça) — o painel resolve id->nome via OPERADORES no cliente.
-    assert.strictEqual(everson.nome, null);
-    assert.strictEqual(everson.totalChamados, 1);
-    assert.ok(everson.mediaMs > 0);
-    assert.strictEqual(data.tempoMedioPorOperador['170628721'], undefined, 'chamado da Ariele não foi encerrado, não deveria contar tempo de atendimento pro Henrique');
+    assert.strictEqual(opA.nome, null);
+    assert.strictEqual(opA.totalChamados, 1);
+    assert.ok(opA.mediaMs > 0);
+    assert.strictEqual(data.tempoMedioPorOperador['170628721'], undefined, 'chamado da Ariele não foi encerrado, não deveria contar tempo de atendimento pro Operador B');
 
     assert.deepStrictEqual(data.satisfacao, { mediaNota: null, totalAvaliacoes: 0 }, 'ninguém avaliou nada ainda neste dataset isolado');
   });
@@ -2036,7 +2038,7 @@ async function test(name, fn) {
     // nota manual (evento) + anexo de verdade (R2), pra confirmar que a exclusão em
     // cascata limpa TUDO que está ligado a este chamado, não só a linha principal.
     await worker.fetch(req('POST', `/admin/tasks/${id}/eventos`, {
-      headers: { 'X-Admin-Secret': env.ADMIN_SECRET }, body: JSON.stringify({ autor: 'Henrique', texto: 'nota de teste' }),
+      headers: { 'X-Admin-Secret': env.ADMIN_SECRET }, body: JSON.stringify({ autor: 'Operador B', texto: 'nota de teste' }),
     }), env);
     const uploadRes = await worker.fetch(req('POST', `/api/tasks/${id}/attachment`, {
       headers: { 'X-App-Secret': env.SUBSCRIBE_SECRET, 'X-Session-Token': token },
@@ -2122,18 +2124,18 @@ async function test(name, fn) {
     }), env);
     assert.strictEqual(semAutor.status, 400);
     const textoVazio = await worker.fetch(req('POST', `/admin/tasks/${id}/eventos`, {
-      headers: { 'X-Admin-Secret': env.ADMIN_SECRET }, body: JSON.stringify({ autor: 'Henrique', texto: '   ' })
+      headers: { 'X-Admin-Secret': env.ADMIN_SECRET }, body: JSON.stringify({ autor: 'Operador B', texto: '   ' })
     }), env);
     assert.strictEqual(textoVazio.status, 400);
   });
   await test('POST cria a nota, GET devolve na timeline', async () => {
     const id = await criarChamadoTeste();
     const postRes = await worker.fetch(req('POST', `/admin/tasks/${id}/eventos`, {
-      headers: { 'X-Admin-Secret': env.ADMIN_SECRET }, body: JSON.stringify({ autor: 'Henrique', texto: 'Já entrei em contato com o fornecedor.' })
+      headers: { 'X-Admin-Secret': env.ADMIN_SECRET }, body: JSON.stringify({ autor: 'Operador B', texto: 'Já entrei em contato com o fornecedor.' })
     }), env);
     assert.strictEqual(postRes.status, 200);
     const { evento } = await postRes.json();
-    assert.strictEqual(evento.autor, 'Henrique');
+    assert.strictEqual(evento.autor, 'Operador B');
 
     const getRes = await worker.fetch(req('GET', `/admin/tasks/${id}/eventos`, { headers: { 'X-Admin-Secret': env.ADMIN_SECRET } }), env);
     const { eventos } = await getRes.json();
@@ -2398,7 +2400,7 @@ async function test(name, fn) {
     const res = await worker.fetch(req('GET', '/admin/tasks?operador=200498355', { headers: { 'X-Admin-Secret': env.ADMIN_SECRET } }), env);
     const { tasks } = await res.json();
     const multiOp = tasks.find(t => t.id === 'multi-op-1');
-    assert.ok(multiOp, 'filtrar pelo 2º operador (Henrique, não o assignee_id "principal") deveria encontrar o chamado mesmo assim');
+    assert.ok(multiOp, 'filtrar pelo 2º operador (Operador B, não o assignee_id "principal") deveria encontrar o chamado mesmo assim');
     assert.deepStrictEqual(multiOp.assignees.map(a => a.id).sort(), [170628721, 200498355], 'os 2 operadores reais deveriam vir completos, não só o primeiro');
   });
 
@@ -2417,7 +2419,7 @@ async function test(name, fn) {
       headers: { 'X-Admin-Secret': env.ADMIN_SECRET }, body: JSON.stringify({ assigneeId: 170628721 }),
     }), env);
     assert.strictEqual(res.status, 200);
-    assert.deepStrictEqual(await assigneesDoChamado('multi-op-1'), [170628721], 'painel de admin sempre colapsa pra 1 operador — junção deve refletir isso, sem sobrar o Henrique');
+    assert.deepStrictEqual(await assigneesDoChamado('multi-op-1'), [170628721], 'painel de admin sempre colapsa pra 1 operador — junção deve refletir isso, sem sobrar o Operador B');
   });
 
   console.log('--- atomicidade entre chamados.assignee_id e chamado_assignees numa atualização admin (Fase M4) ---');
@@ -2455,7 +2457,7 @@ async function test(name, fn) {
     const after = await d1GetChamado(atomicEnv, created.id);
     assert.strictEqual(after.assignee_id, 200498355, 'assignee_id NÃO deveria ter mudado — o batch falhou, nada aplicou');
     const { results } = await atomicEnv.CHAMADOS_DB.prepare('SELECT assignee_id FROM chamado_assignees WHERE chamado_id = ?').bind(created.id).all();
-    assert.deepStrictEqual(results.map(r => r.assignee_id), [200498355], 'tabela de junção também não deveria ter mudado — sem isso, ficaria mostrando o Henrique enquanto assignee_id ainda diz Everson (ou pior, vazia)');
+    assert.deepStrictEqual(results.map(r => r.assignee_id), [200498355], 'tabela de junção também não deveria ter mudado — sem isso, ficaria mostrando o Operador B enquanto assignee_id ainda diz Operador A (ou pior, vazia)');
   });
 
   // ===================================================================
@@ -2944,7 +2946,7 @@ async function test(name, fn) {
     assert.strictEqual((await eqPost(env, '/admin/toners/nao-existe/recarga', {})).status, 404);
     assert.strictEqual((await eqPost(env, `/admin/toners/${id}/recarga`, { feita_em: agora + 5 * D })).status, 400);
     assert.strictEqual((await eqPost(env, `/admin/toners/${id}/recarga`, { feita_em: 'ontem' })).status, 400);
-    assert.strictEqual((await eqPost(env, `/admin/toners/${id}/recarga`, { feita_em: agora - 60 * D, autor: 'Everson' })).status, 201);
+    assert.strictEqual((await eqPost(env, `/admin/toners/${id}/recarga`, { feita_em: agora - 60 * D, autor: 'Operador A' })).status, 201);
     assert.strictEqual((await eqPost(env, `/admin/toners/${id}/recarga`, { feita_em: agora - 30 * D })).status, 201);
     assert.strictEqual((await eqPost(env, `/admin/toners/${id}/recarga`, {})).status, 201); // sem corpo útil = agora
     let rec = (await (await eqGet(env, '/admin/toners')).json()).toners[0].recargas;
@@ -3089,28 +3091,36 @@ async function test(name, fn) {
   console.log('--- papéis do painel: admin vê tudo, operador só os dele (2026-11-24) ---');
   {
     const EV = 170628721, HE = 200498355;
-    const pEnv = { ...env, OPERADOR_SECRETS: JSON.stringify({ [EV]: 'chave-everson' }), SUBSCRIPTIONS: makeMockKV(), CHAMADOS_DB: freshD1() };
+    const pEnv = { ...env, OPERADOR_SECRETS: JSON.stringify({ [EV]: 'chave-opA' }), SUBSCRIPTIONS: makeMockKV(), CHAMADOS_DB: freshD1() };
     const ADM = { 'X-Admin-Secret': 'admin-secret' };
-    const OPE = { 'X-Admin-Secret': 'chave-everson' };
+    const OPE = { 'X-Admin-Secret': 'chave-opA' };
     const mk = async (nome, assignee) => (await d1CreateChamado(pEnv, { name: nome, priority: 3, tipo: 0, setor: 0, solicitante: 'Fulano', status: 'aberto', assignee_id: assignee, assignee_ids: [assignee] })).id;
-    const idEv = await mk('do Everson', EV);
-    const idHe = await mk('do Henrique', HE);
+    const idEv = await mk('do Operador A', EV);
+    const idHe = await mk('do Operador B', HE);
     const get = (p, h) => worker.fetch(req('GET', p, { headers: h }), pEnv);
     const post = (p, h, b) => worker.fetch(req('POST', p, { headers: h, body: JSON.stringify(b) }), pEnv);
 
     await test('/admin/me diz o papel de cada chave', async () => {
-      assert.deepStrictEqual(await (await get('/admin/me', ADM)).json(), { role: 'admin', operadorId: HE });
-      assert.deepStrictEqual(await (await get('/admin/me', OPE)).json(), { role: 'operador', operadorId: EV });
+      assert.deepStrictEqual(await (await get('/admin/me', ADM)).json(), { role: 'admin', operadorId: HE, operadores: { [EV]: 'Operador A', [HE]: 'Operador B' } });
+      assert.deepStrictEqual(await (await get('/admin/me', OPE)).json(), { role: 'operador', operadorId: EV, operadores: { [EV]: 'Operador A', [HE]: 'Operador B' } });
       assert.strictEqual((await get('/admin/me', { 'X-Admin-Secret': 'errada' })).status, 403);
     });
-    await test('cada um vê só os seus (admin = Henrique, operador = Everson), mesmo pedindo outro filtro', async () => {
+    await test('POST /admin/operadores: só admin, só id de operador, atualiza o nome que /admin/me devolve', async () => {
+      assert.strictEqual((await post('/admin/operadores', OPE, { id: EV, nome: 'X' })).status, 403);
+      assert.strictEqual((await post('/admin/operadores', ADM, { id: 999, nome: 'X' })).status, 400);
+      assert.strictEqual((await post('/admin/operadores', ADM, { id: EV, nome: '  ' })).status, 400);
+      assert.strictEqual((await post('/admin/operadores', ADM, { id: EV, nome: 'Novo Nome' })).status, 200);
+      assert.strictEqual((await (await get('/admin/me', ADM)).json()).operadores[EV], 'Novo Nome');
+      assert.strictEqual((await post('/admin/operadores', ADM, { id: EV, nome: 'Operador A' })).status, 200);
+    });
+    await test('cada um vê só os seus (admin = Operador B, operador = Operador A), mesmo pedindo outro filtro', async () => {
       const a = await (await get('/admin/tasks', ADM)).json();
-      assert.deepStrictEqual(a.tasks.map(t => t.name), ['do Henrique']);
-      assert.deepStrictEqual((await (await get('/admin/tasks?operador=' + EV, ADM)).json()).tasks.map(t => t.name), ['do Henrique']);
+      assert.deepStrictEqual(a.tasks.map(t => t.name), ['do Operador B']);
+      assert.deepStrictEqual((await (await get('/admin/tasks?operador=' + EV, ADM)).json()).tasks.map(t => t.name), ['do Operador B']);
       const o = await (await get('/admin/tasks', OPE)).json();
-      assert.deepStrictEqual(o.tasks.map(t => t.name), ['do Everson']);
+      assert.deepStrictEqual(o.tasks.map(t => t.name), ['do Operador A']);
       const forjado = await (await get('/admin/tasks?operador=' + HE, OPE)).json();
-      assert.deepStrictEqual(forjado.tasks.map(t => t.name), ['do Everson'], 'filtro da URL não pode abrir os chamados do outro');
+      assert.deepStrictEqual(forjado.tasks.map(t => t.name), ['do Operador A'], 'filtro da URL não pode abrir os chamados do outro');
     });
     await test('métricas são gerais: o operador vê o mesmo agregado', async () => {
       const a = await (await get('/admin/metrics', ADM)).json();
@@ -3120,16 +3130,16 @@ async function test(name, fn) {
     await test('operador não altera, comenta nem abre anexos de chamado alheio (403)', async () => {
       assert.strictEqual((await post('/admin/tasks/' + idHe, OPE, { status: 'em atendimento' })).status, 403);
       assert.strictEqual((await get('/admin/tasks/' + idHe + '/eventos', OPE)).status, 403);
-      assert.strictEqual((await post('/admin/tasks/' + idHe + '/eventos', OPE, { autor: 'Everson', texto: 'oi' })).status, 403);
+      assert.strictEqual((await post('/admin/tasks/' + idHe + '/eventos', OPE, { autor: 'Operador A', texto: 'oi' })).status, 403);
       assert.strictEqual((await get('/admin/tasks/' + idHe + '/anexos', OPE)).status, 403);
       assert.strictEqual((await d1GetChamado(pEnv, idHe)).status, 'aberto');
     });
     await test('operador altera o chamado dele; a nota sai sempre com o nome dele', async () => {
       assert.strictEqual((await post('/admin/tasks/' + idEv, OPE, { status: 'em atendimento' })).status, 200);
       assert.strictEqual((await d1GetChamado(pEnv, idEv)).status, 'em atendimento');
-      const r = await post('/admin/tasks/' + idEv + '/eventos', OPE, { autor: 'Henrique', texto: 'tentando assinar como o outro' });
+      const r = await post('/admin/tasks/' + idEv + '/eventos', OPE, { autor: 'Operador B', texto: 'tentando assinar como o outro' });
       assert.strictEqual(r.status, 200);
-      assert.strictEqual((await r.json()).evento.autor, 'Everson');
+      assert.strictEqual((await r.json()).evento.autor, 'Operador A');
     });
     await test('ação em lote do operador pula o que não é dele', async () => {
       const r = await (await post('/admin/tasks/bulk', OPE, { ids: [idEv, idHe], status: 'pendente' })).json();
@@ -3276,7 +3286,7 @@ async function test(name, fn) {
   await test('métricas: filtros se combinam (E) e os agregados acompanham o recorte', async () => {
     const { env, HE } = await cenarioMetricas();
     const m = await metricas(env, `?tipo=0&operador=${HE}`);
-    assert.strictEqual(m.total, 1, 'só o chamado C é do tipo 0 E do Henrique');
+    assert.strictEqual(m.total, 1, 'só o chamado C é do tipo 0 E do Operador B');
     assert.deepStrictEqual(m.porStatus, { pendente: 1 });
     assert.deepStrictEqual(m.porSetor, { 1: 1 });
     assert.strictEqual((await metricas(env, '?setor=7')).total, 0);
@@ -3292,15 +3302,15 @@ async function test(name, fn) {
     }
     assert.strictEqual((await eqGet(env, '/admin/metrics?setor=', ADM)).status, 200, 'valor vazio = sem filtro');
     assert.strictEqual((await eqGet(env, '/admin/metrics?setor=1', {})).status, 403);
-    const comOperador = { ...env, OPERADOR_SECRETS: JSON.stringify({ 170628721: 'chave-do-everson' }) };
-    const r = await worker.fetch(req('GET', '/admin/metrics?prioridade=1', { headers: { 'X-Admin-Secret': 'chave-do-everson' } }), comOperador);
-    assert.strictEqual(r.status, 200, 'o Everson (operador) usa os filtros do Dashboard');
+    const comOperador = { ...env, OPERADOR_SECRETS: JSON.stringify({ 170628721: 'chave-do-opA' }) };
+    const r = await worker.fetch(req('GET', '/admin/metrics?prioridade=1', { headers: { 'X-Admin-Secret': 'chave-do-opA' } }), comOperador);
+    assert.strictEqual(r.status, 200, 'o Operador A (operador) usa os filtros do Dashboard');
     assert.strictEqual((await r.json()).total, 1);
   });
 
   // ---------------- Pendências do revisor (25/11/2026) ----------------
-  const EVERSON = { 'X-Admin-Secret': 'chave-do-everson' };
-  const comOperadores = (env) => ({ ...env, OPERADOR_SECRETS: JSON.stringify({ 170628721: 'chave-do-everson' }) });
+  const OP_A = { 'X-Admin-Secret': 'chave-do-opA' };
+  const comOperadores = (env) => ({ ...env, OPERADOR_SECRETS: JSON.stringify({ 170628721: 'chave-do-opA' }) });
 
   await test('agente: 5 erros por IP bloqueiam por 15 min (padrão do admin), acertar zera, sem cabeçalho não conta, outro IP não é afetado', async () => {
     const env = agEnv();
@@ -3401,10 +3411,10 @@ async function test(name, fn) {
     const env = comOperadores(base.env);
     const t = (await (await eqPost(env, '/admin/toners', { equipamento_id: base.imp, codigo: 'TN-R' })).json()).id;
     const autores = async () => (await env.CHAMADOS_DB.prepare('SELECT autor FROM toner_recargas ORDER BY rowid').all()).results.map(r => r.autor);
-    assert.strictEqual((await eqPost(env, `/admin/toners/${t}/recarga`, { autor: 'Henrique' }, EVERSON)).status, 201);
+    assert.strictEqual((await eqPost(env, `/admin/toners/${t}/recarga`, { autor: 'Operador B' }, OP_A)).status, 201);
     assert.strictEqual((await eqPost(env, `/admin/toners/${t}/recarga`, { autor: 'Alguém da TI' })).status, 201);
     assert.strictEqual((await eqPost(env, `/admin/toners/${t}/recarga`, {})).status, 201);
-    assert.deepStrictEqual(await autores(), ['Everson', 'Alguém da TI', 'Henrique']);
+    assert.deepStrictEqual(await autores(), ['Operador A', 'Alguém da TI', 'Operador B']);
   });
 
   await test('desfazer recarga: com a data da que a pessoa via só apaga se ainda for a mais recente (senão 409)', async () => {
@@ -3426,12 +3436,12 @@ async function test(name, fn) {
   await test('push de teste: operador só testa o próprio aparelho', async () => {
     const env = comOperadores(eqEnv());
     const sub = (operadorId) => JSON.stringify({ endpoint: 'https://fake-push-endpoint.test/x', keys: { p256dh: 'p', auth: 'a' }, operadorId });
-    await env.SUBSCRIPTIONS.put('adminsub_aparelho-henrique', sub(200498355));
-    await env.SUBSCRIPTIONS.put('adminsub_aparelho-everson', sub(170628721));
+    await env.SUBSCRIPTIONS.put('adminsub_aparelho-opB', sub(200498355));
+    await env.SUBSCRIPTIONS.put('adminsub_aparelho-opA', sub(170628721));
     const testar = (id, h) => worker.fetch(req('POST', '/admin/subscribe/test', { headers: h, body: JSON.stringify({ id }) }), env);
-    assert.strictEqual((await testar('aparelho-henrique', EVERSON)).status, 403, 'Everson não dispara no aparelho do Henrique');
-    assert.notStrictEqual((await testar('aparelho-everson', EVERSON)).status, 403, 'no próprio aparelho passa da checagem de dono');
-    assert.notStrictEqual((await testar('aparelho-henrique', ADM)).status, 403, 'o admin segue podendo');
+    assert.strictEqual((await testar('aparelho-opB', OP_A)).status, 403, 'Operador A não dispara no aparelho do Operador B');
+    assert.notStrictEqual((await testar('aparelho-opA', OP_A)).status, 403, 'no próprio aparelho passa da checagem de dono');
+    assert.notStrictEqual((await testar('aparelho-opB', ADM)).status, 403, 'o admin segue podendo');
   });
 
   await test('esquema do inventário: confere a coluna antes de alterar (nenhum "duplicate column" no log) e o índice único de toner existe', async () => {
@@ -3611,8 +3621,8 @@ async function test(name, fn) {
     assert.deepStrictEqual(r.comentarios, ['demora para responder']);
     assert.ok(!JSON.stringify(r).includes('Pessoa Resumo'), 'nenhum nome aparece no resumo');
     assert.deepStrictEqual(r.meses[0], { competencia: competenciaAtual(), respondentes: 3 });
-    // o operador (Everson) também vê; sem chave não
-    assert.strictEqual((await worker.fetch(req('GET', '/admin/avaliacoes-mensais', { headers: EVERSON }), env)).status, 200);
+    // o operador (Operador A) também vê; sem chave não
+    assert.strictEqual((await worker.fetch(req('GET', '/admin/avaliacoes-mensais', { headers: OP_A }), env)).status, 200);
     assert.strictEqual((await eqGet(env, '/admin/avaliacoes-mensais', {})).status, 403);
   });
   await test('resumo da TI: mês pedido, mês sem respostas, competência inválida e escolha do mês padrão', async () => {
@@ -3858,7 +3868,7 @@ async function test(name, fn) {
     const so = await listaAdmin(env, '?status=em_analise');
     assert.deepStrictEqual(so.solicitacoes.map(s => s.item), ['Notebook']);
     assert.strictEqual(so.pendentes, 2, 'o selo não muda com o filtro');
-    assert.strictEqual((await listaAdmin(env, '', EVERSON)).solicitacoes.length, 3, 'o operador também atende solicitações');
+    assert.strictEqual((await listaAdmin(env, '', OP_A)).solicitacoes.length, 3, 'o operador também atende solicitações');
     for (const qs of ['?status=lixo', '?categoria=viagem']) assert.strictEqual((await worker.fetch(req('GET', `/admin/solicitacoes${qs}`, { headers: ADM }), env)).status, 400, qs);
   });
   await test('solicitações (TI): andamento em etapas, transições inválidas recusadas, rejeitar exige motivo e reabrir limpa o motivo', async () => {
@@ -3899,13 +3909,13 @@ async function test(name, fn) {
     const env = comOperadores(eqEnv());
     const h = await sessaoDe(env, 'Pessoa Solic Hist', '10.6.7.1');
     const id = (await (await pedir(env, h, PEDIDO)).json()).id;
-    await mudar(env, id, { status: 'em_analise', motivo: 'Vou ver o estoque.' }, EVERSON);
+    await mudar(env, id, { status: 'em_analise', motivo: 'Vou ver o estoque.' }, OP_A);
     await mudar(env, id, { status: 'aprovado' });
     const ev = (await env.CHAMADOS_DB.prepare(`SELECT de_status, para_status, autor, texto FROM solicitacao_eventos WHERE solicitacao_id = ? ORDER BY rowid`).bind(id).all()).results;
     assert.deepStrictEqual(ev.map(e => [e.de_status, e.para_status, e.autor, e.texto]), [
       [null, 'pendente', 'Pessoa Solic Hist', null],
-      ['pendente', 'em_analise', 'Everson', 'Vou ver o estoque.'],
-      ['em_analise', 'aprovado', 'Henrique', null],
+      ['pendente', 'em_analise', 'Operador A', 'Vou ver o estoque.'],
+      ['em_analise', 'aprovado', 'Operador B', null],
     ]);
   });
   await test('solicitações (TI): se outro operador mexeu no meio, a mudança é recusada (409) e não deixa histórico falso', async () => {
@@ -3974,11 +3984,11 @@ async function test(name, fn) {
   });
 
   // Alerta de SLA por push (Cron). Relógio simulado: 2026-11-25 é uma quarta-feira.
-  const SLA_EVERSON = 170628721, SLA_HENRIQUE = 200498355;
+  const SLA_OP_A = 170628721, SLA_OP_B = 200498355;
   const emFortaleza = (iso) => Date.parse(iso + '-03:00');
   const QUARTA_10H = emFortaleza('2026-11-25T10:00:00');
   const MIN = 60000;
-  async function slaEnv({ aparelhos = [['eve', SLA_EVERSON], ['hen', SLA_HENRIQUE]] } = {}) {
+  async function slaEnv({ aparelhos = [['eve', SLA_OP_A], ['hen', SLA_OP_B]] } = {}) {
     const e = { ...env, SUBSCRIPTIONS: makeMockKV(), CHAMADOS_DB: freshD1() };
     for (const [nome, operadorId] of aparelhos) {
       await e.SUBSCRIPTIONS.put(`adminsub_sla-${nome}`, JSON.stringify({ endpoint: `https://fake-push-endpoint.test/sla-${nome}`, keys: FAKE_PUSH_KEYS, operadorId }));
@@ -3987,7 +3997,7 @@ async function test(name, fn) {
   }
   const chamadoSla = (e, id, due, extra = {}) => seedChamadoComId(e, id, {
     name: 'Título sigiloso', description: 'Descrição sigilosa', solicitante: 'Pessoa Sigilosa', priority: 1, tipo: 0, setor: 0,
-    status: 'aberto', assignee_id: SLA_EVERSON, assignee_ids: [SLA_EVERSON], due_date: due, ...extra,
+    status: 'aberto', assignee_id: SLA_OP_A, assignee_ids: [SLA_OP_A], due_date: due, ...extra,
   });
   async function rodar(e, agora) {
     adminPushCalls.length = 0;
@@ -4045,7 +4055,7 @@ async function test(name, fn) {
     assert.deepStrictEqual((await lembrar(e, volta + 16 * MIN)).quem, ['eve']);
   });
   await test('lembrete: os envios por rodada são divididos com o alerta de SLA', async () => {
-    const e = await slaEnv({ aparelhos: ['a', 'b', 'c', 'd'].map(n => [n, SLA_EVERSON]) });
+    const e = await slaEnv({ aparelhos: ['a', 'b', 'c', 'd'].map(n => [n, SLA_OP_A]) });
     for (let i = 0; i < 2; i++) await chamadoSla(e, `div-s${i}`, QUARTA_10H + (i + 1) * MIN);
     for (let i = 0; i < 3; i++) await chamadoParado(e, `div-l${i}`, 20);
     adminPushCalls.length = 0;
@@ -4127,7 +4137,7 @@ async function test(name, fn) {
     const e = await slaEnv({ aparelhos: [] });
     await chamadoSla(e, 'sla-s', QUARTA_10H + 10 * MIN);
     assert.strictEqual((await rodar(e, QUARTA_10H)).avisos, 0);
-    await e.SUBSCRIPTIONS.put('adminsub_sla-eve', JSON.stringify({ endpoint: 'https://fake-push-endpoint.test/sla-eve', keys: FAKE_PUSH_KEYS, operadorId: SLA_EVERSON }));
+    await e.SUBSCRIPTIONS.put('adminsub_sla-eve', JSON.stringify({ endpoint: 'https://fake-push-endpoint.test/sla-eve', keys: FAKE_PUSH_KEYS, operadorId: SLA_OP_A }));
     failingPushEndpoints.set('https://fake-push-endpoint.test/sla-eve', 500);
     try {
       await rodar(e, QUARTA_10H);
@@ -4149,7 +4159,7 @@ async function test(name, fn) {
     } finally {
       failingPushEndpoints.delete('https://fake-push-endpoint.test/sla-eve');
     }
-    const muitos = await slaEnv({ aparelhos: ['a', 'b', 'c', 'd'].map(n => [n, SLA_EVERSON]) });
+    const muitos = await slaEnv({ aparelhos: ['a', 'b', 'c', 'd'].map(n => [n, SLA_OP_A]) });
     for (let i = 0; i < 5; i++) await chamadoSla(muitos, `sla-n${i}`, QUARTA_10H + (i + 1) * MIN);
     assert.strictEqual((await rodar(muitos, QUARTA_10H)).quem.length, 8);
   });
@@ -4163,7 +4173,7 @@ async function test(name, fn) {
     try { await alertarSla(e, QUARTA_10H); } finally { TextEncoder.prototype.encode = encodeReal; }
     const corpos = vistos.map(v => JSON.parse(v).body).sort();
     assert.deepStrictEqual(corpos, [
-      'Chamado sem número passou do prazo (era 09:59) (atendente: Everson)',
+      'Chamado sem número passou do prazo (era 09:59) (atendente: Operador A)',
       'Chamado sem número passou do prazo (era 09:59): "Título sigiloso" — Pessoa Sigilosa',
     ]);
     assert.ok(!vistos.some(v => /Descrição sigilosa/.test(v)), 'os detalhes adicionais nunca vão no aviso');

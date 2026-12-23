@@ -271,6 +271,7 @@ async function routeRequest(request, env, ctx) {
       const equipSaveMatch = pathname.match(/^\/admin\/equipamentos\/([^/]+)$/);
       if (equipSaveMatch) return handleAdminSaveEquipamento(request, env, equipSaveMatch[1]);
       if (pathname === '/admin/solicitantes') return handleAdminCreateSolicitante(request, env);
+      if (pathname === '/admin/operadores') return handleAdminSetOperador(request, env);
       if (pathname === '/admin/solicitantes/emails/bulk') return handleAdminBulkSetSolicitanteEmails(request, env);
       const solAtivoMatch = pathname.match(/^\/admin\/solicitantes\/([^/]+)\/ativo$/);
       if (solAtivoMatch) return handleAdminSetSolicitanteAtivo(request, env, solAtivoMatch[1]);
@@ -383,7 +384,11 @@ async function handleGetMyTasks(request, env) {
   if (!session) return sessionInvalid();
 
   const rows = await d1ListChamados(env, { solicitante: session.name });
-  return jsonRes({ tasks: rows.map(d1RowToTaskShape) });
+  // operadores (id -> nome): o formulário de abrir chamado lista os atendentes; os nomes vêm do D1, não do código.
+  await garantirNomesOperadores(env);
+  const operadores = {};
+  for (const id of OPERADOR_IDS) operadores[id] = nomeOperador(id);
+  return jsonRes({ tasks: rows.map(d1RowToTaskShape), operadores });
 }
 
 // Fase M5 (2026-08-13, migração de saída da ClickUp): passou a ler do D1 por completo
@@ -473,9 +478,9 @@ async function handleCreateTask(request, env) {
   if (assigneeIds.some(n => !Number.isInteger(n) || n <= 0)) {
     return jsonRes({ error: 'lista de atendentes inválida' }, 400);
   }
-  // Regra (2026-11-24): escolher quem atende é obrigatório, e é um só (Everson OU Henrique).
+  // Regra (2026-11-24): escolher quem atende é obrigatório, e é um só (um dos operadores).
   if (assigneeIds.length !== 1 || !OPERADOR_IDS.includes(assigneeIds[0])) {
-    return jsonRes({ error: 'escolha um atendente: Everson ou Henrique' }, 400);
+    return jsonRes({ error: 'escolha um dos atendentes da TI' }, 400);
   }
   // Equipamento (opcional, 2026-11-23): se vier, tem que existir e estar em uso.
   const equip = await resolveEquipamentoId(env, payload.equipamento_id, { restrito: true, solicitante: session.name });
@@ -950,9 +955,26 @@ const ADMIN_LOCKOUT_SECONDS  = 15 * 60;
 
 // Operadores de TI (ids = os mesmos de OPERADORES no frontend). Cada chamado tem EXATAMENTE
 // um desses como atendente (regra de 2026-11-24, pedido do usuário).
-const OPERADOR_IDS = [170628721, 200498355]; // Everson, Henrique
-const OPERADOR_ADMIN_ID = 200498355; // Henrique (desenvolvedor): usa a ADMIN_SECRET e também só vê os dele
-const OPERADOR_NOMES = { 170628721: 'Everson', 200498355: 'Henrique' };
+const OPERADOR_IDS = [170628721, 200498355];
+const OPERADOR_ADMIN_ID = 200498355; // operador-desenvolvedor: usa a ADMIN_SECRET e também só vê os dele
+// Nomes dos operadores NÃO ficam no código (repositório público): vivem na tabela `operadores` do D1
+// (cadastro por POST /admin/operadores). `OPERADOR_NOMES` é preenchido por garantirNomesOperadores().
+const OPERADOR_NOMES = {};
+const _nomesCarregados = new WeakMap(); // binding do D1 -> instante da última leitura
+async function garantirNomesOperadores(env) {
+  const db = env && env.CHAMADOS_DB;
+  if (!db) return;
+  const ultima = _nomesCarregados.get(db);
+  if (ultima && Date.now() - ultima < 60000) return;
+  try {
+    await db.prepare('CREATE TABLE IF NOT EXISTS operadores (id INTEGER PRIMARY KEY, nome TEXT NOT NULL)').run();
+    const { results } = await db.prepare('SELECT id, nome FROM operadores').all();
+    for (const k of Object.keys(OPERADOR_NOMES)) delete OPERADOR_NOMES[k];
+    for (const r of results || []) OPERADOR_NOMES[r.id] = r.nome;
+    _nomesCarregados.set(db, Date.now());
+  } catch { /* sem tabela/banco: segue com rótulos genéricos, nunca derruba a rota */ }
+}
+const nomeOperador = (id) => OPERADOR_NOMES[id] ?? `Operador #${id}`;
 
 // Papéis do painel (2026-11-24): `admin` (ADMIN_SECRET, o desenvolvedor — vê e faz tudo) e
 // `operador` (uma chave por operador em env.OPERADOR_SECRETS, JSON {"<id>":"<chave>"} —
@@ -1010,7 +1032,28 @@ async function staffCanAccessChamado(env, staff, chamadoId) {
 async function handleAdminMe(request, env) {
   const staff = await isStaff(request, env);
   if (!staff) return unauthorized();
-  return jsonRes(staff);
+  await garantirNomesOperadores(env);
+  // `operadores` (id -> nome) vem do D1: o painel monta os rótulos a partir daqui, sem nome no código.
+  const operadores = {};
+  for (const id of OPERADOR_IDS) operadores[id] = nomeOperador(id);
+  return jsonRes({ ...staff, operadores });
+}
+
+// POST /admin/operadores — { id, nome }: cadastra/atualiza o nome de exibição de um operador (só admin).
+// Os nomes não ficam no código por ser repositório público. O id precisa ser um dos OPERADOR_IDS.
+async function handleAdminSetOperador(request, env) {
+  if (!(await isAdmin(request, env))) return unauthorized();
+  let body;
+  try { body = await request.json(); } catch { return jsonRes({ error: 'corpo inválido' }, 400); }
+  const id = Number(body && body.id);
+  const nome = typeof (body && body.nome) === 'string' ? body.nome.trim() : '';
+  if (!OPERADOR_IDS.includes(id)) return jsonRes({ error: 'id não é de um operador' }, 400);
+  if (!nome || nome.length > 60) return jsonRes({ error: 'nome é obrigatório (até 60 caracteres)' }, 400);
+  await env.CHAMADOS_DB.prepare('CREATE TABLE IF NOT EXISTS operadores (id INTEGER PRIMARY KEY, nome TEXT NOT NULL)').run();
+  await env.CHAMADOS_DB.prepare('INSERT INTO operadores (id, nome) VALUES (?, ?) ON CONFLICT(id) DO UPDATE SET nome = excluded.nome').bind(id, nome).run();
+  _nomesCarregados.delete(env.CHAMADOS_DB);
+  await garantirNomesOperadores(env);
+  return jsonRes({ ok: true, id, nome });
 }
 
 async function handleAdminListUsers(request, env) {
@@ -1138,7 +1181,7 @@ async function handleAdminListTasks(request, env) {
 // 🐛 Achado real (2026-09-15, testando notificação com o usuário): esta rota NUNCA
 // chamou `notifyAdminsNovoChamado` — só `handleCreateTask` (fluxo do solicitante)
 // chamava. Um chamado criado por aqui (a TI, por um operador, em nome de alguém)
-// nunca avisava o OUTRO operador (ex.: Everson cria, Henrique nunca fica sabendo).
+// nunca avisava o OUTRO operador (ex.: um cria, o outro nunca fica sabendo).
 // Passou despercebido até agora porque "+ Adicionar Chamado" é uso recente — corrigido
 // chamando a mesma função, mesmo padrão best-effort (nunca derruba a criação).
 async function handleAdminCreateTask(request, env) {
@@ -1152,7 +1195,7 @@ async function handleAdminCreateTask(request, env) {
   if (!name) return jsonRes({ error: 'nome do chamado é obrigatório' }, 400);
   if (!solicitante) return jsonRes({ error: 'solicitante é obrigatório' }, 400);
   const assigneeId = Number(body.assigneeId);
-  if (!OPERADOR_IDS.includes(assigneeId)) return jsonRes({ error: 'escolha um atendente: Everson ou Henrique' }, 400);
+  if (!OPERADOR_IDS.includes(assigneeId)) return jsonRes({ error: 'escolha um dos atendentes da TI' }, 400);
   if (!(await d1IsSolicitanteAtivo(env, solicitante))) {
     return jsonRes({ error: 'solicitante não encontrado ou inativo' }, 400);
   }
@@ -1678,7 +1721,7 @@ async function notifyAdmins(env, payloadObj, tag = "notifyAdmins", { paraOperado
     if (!subJson) return;
     const sub = JSON.parse(subJson);
     // Inscrição de operador só recebe os chamados atribuídos a ele; a do admin recebe todos.
-    // Inscrições antigas (sem campos) eram do Henrique. Chamado novo: só quem é o atendente.
+    // Inscrições antigas (sem campos) eram do operador-desenvolvedor. Chamado novo: só quem é o atendente.
     // Aviso geral (conta nova, paraOperadorId nulo): só o admin.
     const subOp = sub.operadorId ?? OPERADOR_ADMIN_ID;
     const subPapel = sub.papel ?? 'admin';
@@ -1776,6 +1819,7 @@ function novaRodada() {
 }
 
 async function alertarSla(env, agora = Date.now(), rodada = novaRodada()) {
+  await garantirNomesOperadores(env);
   if (!noExpediente(agora)) return { avisos: 0 };
 
   // Os que vencem logo primeiro (a janela deles é curta), depois os vencidos mais recentes.
@@ -2370,7 +2414,7 @@ async function handleAdminDeleteTask(request, env, taskId) {
 // resultado (não no SQL) de propósito, pra manter a query e o resto da função
 // idênticos ao de sempre; volume da tabela não justifica complicar a query por
 // isso. Omitidos, comportamento idêntico ao de antes (agregado geral).
-// Filtros opcionais (2026-11-24, "Everson ama filtros"): além do período, `setor`/`tipo` (orderindex),
+// Filtros opcionais (2026-11-24): além do período, `setor`/`tipo` (orderindex),
 // `prioridade` (1 urgente, 2 alta, 3 normal), `status`, `solicitante` (nome exato) e `operador`
 // (id; vale para QUALQUER atendente do chamado, via chamado_assignees). Todos se combinam (E).
 function ultimaEntradaEm(historico, status) {
@@ -2581,6 +2625,7 @@ async function handleAdminListEventos(request, env, taskId) {
 async function handleAdminCreateEvento(request, env, taskId) {
   const staff = await isStaff(request, env);
   if (!staff) return unauthorized();
+  await garantirNomesOperadores(env);
   if (!(await d1GetChamado(env, taskId))) return jsonRes({ error: 'chamado não encontrado' }, 404);
   if (!(await staffCanAccessChamado(env, staff, taskId))) return jsonRes({ error: 'este chamado não é seu' }, 403);
   const chamado = await d1GetChamado(env, taskId);
@@ -2590,7 +2635,7 @@ async function handleAdminCreateEvento(request, env, taskId) {
   try { body = await request.json(); } catch { return jsonRes({ error: 'corpo inválido' }, 400); }
   // Operador não escolhe quem escreve: o autor é ele mesmo (não dá pra assinar como o outro).
   const autor = staff.role === 'operador'
-    ? OPERADOR_NOMES[staff.operadorId]
+    ? nomeOperador(staff.operadorId)
     : (typeof body.autor === 'string' ? body.autor.trim() : '');
   const texto = typeof body.texto === 'string' ? body.texto.trim() : '';
   if (!autor) return jsonRes({ error: 'autor é obrigatório' }, 400);
@@ -3664,6 +3709,7 @@ async function handleAdminSaveToner(request, env, id) {
 }
 
 async function handleAdminRegistrarRecarga(request, env, tonerId) {
+  await garantirNomesOperadores(env);
   const staff = await isStaff(request, env);
   if (!staff) return unauthorized();
   await garantirEsquemaInventario(env);
@@ -3684,8 +3730,8 @@ async function handleAdminRegistrarRecarga(request, env, tonerId) {
     return jsonRes({ error: e.message }, 400);
   }
   // Operador assina sempre como ele mesmo (mesma regra das notas do chamado); o admin pode informar o autor.
-  if (staff.role === 'operador') autor = OPERADOR_NOMES[staff.operadorId] ?? null;
-  else if (!autor) autor = OPERADOR_NOMES[staff.operadorId] ?? null;
+  if (staff.role === 'operador') autor = nomeOperador(staff.operadorId);
+  else if (!autor) autor = nomeOperador(staff.operadorId);
   await env.CHAMADOS_DB.prepare(
     `INSERT INTO toner_recargas (id, toner_id, feita_em, autor, observacao) VALUES (?, ?, ?, ?, ?)`
   ).bind(crypto.randomUUID(), tonerId, feitaEm, autor ?? null, observacao ?? null).run();
@@ -4199,6 +4245,7 @@ async function handleAdminListSolicitacoes(request, env) {
 }
 
 async function handleAdminMudarStatusSolicitacao(request, env, id) {
+  await garantirNomesOperadores(env);
   if (!solicitacoesAtivo(env)) return solicitacoesDesligado();
   const staff = await isStaff(request, env);
   if (!staff) return unauthorized();
@@ -4218,7 +4265,7 @@ async function handleAdminMudarStatusSolicitacao(request, env, id) {
   try { motivo = equipTexto(body.motivo, 500, 'recado'); } catch (e) { return jsonRes({ error: e.message }, 400); }
   if (para === 'rejeitado' && !motivo) return jsonRes({ error: 'Explique o motivo da rejeição: quem pediu vai ler.' }, 400);
 
-  const autor = OPERADOR_NOMES[staff.operadorId] ?? null;
+  const autor = nomeOperador(staff.operadorId);
   const agora = Date.now();
   // A condição `status = ?` no WHERE protege de corrida (outro operador mexeu antes): se nada mudou, o evento não entra.
   const [upd] = await env.CHAMADOS_DB.batch([

@@ -68,7 +68,7 @@ export async function mockSolicitanteRoutes(
     return fulfillJson(route, { token: "fake-session-token", name: body.name ?? "Externo Teste" })
   })
   await on(page, "**/auth/logout", "POST", (route) => fulfillJson(route, { ok: true }))
-  await on(page, "**/api/my-tasks", "GET", (route) => fulfillJson(route, { tasks }))
+  await on(page, "**/api/my-tasks", "GET", (route) => fulfillJson(route, { tasks, operadores: { "170628721": "Operador A", "200498355": "Operador B" } }))
   await on(page, /\/api\/tasks$/, "POST", (route) => fulfillJson(route, makeTask({ id: "task-novo", name: "Chamado recém-criado" })))
   await on(page, /\/api\/tasks\/[^/]+\/attachment/, "POST", (route) => fulfillJson(route, { ok: true }))
   // POST /api/tasks/:id/nota (2026-09-21) — ecoa a nota enviada de volta na task, pro
@@ -134,12 +134,12 @@ export async function mockAdminRoutes(
   await on(page, "**/admin/me", "GET", (route) => {
     const header = route.request().headers()["x-admin-secret"]
     if (header !== secret) return fulfillJson(route, { error: "forbidden" }, 403)
-    return fulfillJson(route, { role: "admin" })
+    return fulfillJson(route, { role: "admin", operadores: { "170628721": "Operador A", "200498355": "Operador B" } })
   })
   await on(page, "**/admin/users", "GET", (route) => {
     const header = route.request().headers()["x-admin-secret"]
     if (header !== secret) return fulfillJson(route, { error: "forbidden" }, 403)
-    return fulfillJson(route, { total: 1, users: [{ name: "Henrique", createdAt: Date.now(), lastLoginAt: Date.now() }] })
+    return fulfillJson(route, { total: 1, users: [{ name: "Operador B", createdAt: Date.now(), lastLoginAt: Date.now() }] })
   })
   await on(page, /\/admin\/tasks(\?.*)?$/, "GET", (route) => {
     const url = new URL(route.request().url())
@@ -179,7 +179,7 @@ export async function mockAdminRoutes(
     return fulfillJson(route, { solicitacoes: todas, pendentes: todas.filter((s) => s.status === "pendente").length })
   })
   await on(page, /\/admin\/solicitacoes\/[^/]+\/status$/, "POST", (route) => fulfillJson(route, { ok: true }))
-  await on(page, "**/admin/presenca", "GET", (route) => fulfillJson(route, { agora: Date.now(), janelaMs: 180000, presenca: [{ name: "Henrique", last_seen: Date.now() - 30000, visivel: 1 }] }))
+  await on(page, "**/admin/presenca", "GET", (route) => fulfillJson(route, { agora: Date.now(), janelaMs: 180000, presenca: [{ name: "Operador B", last_seen: Date.now() - 30000, visivel: 1 }] }))
   await on(page, "**/admin/subscribe", "POST", (route) => fulfillJson(route, { ok: true }))
   await on(page, "**/admin/subscribe/test", "POST", (route) => fulfillJson(route, { ok: true }))
   await on(page, "**/api/solicitantes", "GET", (route) => fulfillJson(route, { names: SOLICITANTES }))

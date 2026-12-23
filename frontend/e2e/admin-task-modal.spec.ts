@@ -241,14 +241,14 @@ test.describe("Modal 'Gerenciar' — histórico e notas", () => {
   test("mostra timeline com evento automático e nota manual", async ({ page }) => {
     const eventos = [
       { id: "e1", chamado_id: "t1", tipo: "status", autor: null, texto: null, de_valor: "aberto", para_valor: "em atendimento", created_at: Date.now() - 60000 },
-      { id: "e2", chamado_id: "t1", tipo: "nota", autor: "Henrique", texto: "Já entrei em contato com o solicitante.", de_valor: null, para_valor: null, created_at: Date.now() },
+      { id: "e2", chamado_id: "t1", tipo: "nota", autor: "Operador B", texto: "Já entrei em contato com o solicitante.", de_valor: null, para_valor: null, created_at: Date.now() },
     ]
     await mockAdminRoutes(page, { tasks: [makeTask({ id: "t1", name: "Notebook não liga" })], eventos })
     await gotoAdminLoggedIn(page)
     await abrirModal(page)
     await expect(page.getByText(/Status mudou de/)).toBeVisible()
     await expect(page.getByText("Já entrei em contato com o solicitante.")).toBeVisible()
-    await expect(page.getByText("Henrique", { exact: true })).toBeVisible()
+    await expect(page.getByText("Operador B", { exact: true })).toBeVisible()
   })
 
   test("mostra os anexos do solicitante e abre o arquivo com a chave de admin", async ({ page }) => {
@@ -282,7 +282,7 @@ test.describe("Modal 'Gerenciar' — histórico e notas", () => {
     await expect(page.getByText("Nenhum evento ainda.")).toBeVisible()
 
     await page.locator('[data-slot="dialog-content"] [data-slot="select-trigger"]').last().click()
-    await page.getByRole("option", { name: "Henrique" }).click()
+    await page.getByRole("option", { name: "Operador B" }).click()
     await page.getByPlaceholder(/Escrever nota interna/).fill("Aguardando peça chegar.")
     await page.getByRole("button", { name: "Adicionar nota" }).click()
 
@@ -299,7 +299,7 @@ test.describe("Modal 'Gerenciar' — histórico e notas", () => {
     await gotoAdminLoggedIn(page)
     await abrirModal(page)
     await page.locator('[data-slot="dialog-content"] [data-slot="select-trigger"]').last().click()
-    await page.getByRole("option", { name: "Everson" }).click()
+    await page.getByRole("option", { name: "Operador A" }).click()
     await page.getByPlaceholder(/Escrever nota interna/).fill("Teste")
     await page.getByRole("button", { name: "Adicionar nota" }).click()
     await expect(page.getByText("Erro ao gravar nota.")).toBeVisible()
@@ -320,7 +320,7 @@ test.describe("Modal 'Gerenciar' — contexto e autor da nota", () => {
   })
 
   test("'Quem escreve?' já vem com o atendente do chamado, e dá pra adicionar nota sem escolher", async ({ page }) => {
-    await mockAdminRoutes(page, { tasks: [makeTask({ id: "c2", name: "Chamado do Henrique", assignees: [{ id: 200498355, username: "Henrique" }] })] })
+    await mockAdminRoutes(page, { tasks: [makeTask({ id: "c2", name: "Chamado do Operador B", assignees: [{ id: 200498355, username: "Operador B" }] })] })
     let posted: Record<string, unknown> | null = null
     await page.route(/\/admin\/tasks\/c2\/eventos/, (route) => {
       if (route.request().method() === "OPTIONS") return route.fallback()
@@ -329,25 +329,25 @@ test.describe("Modal 'Gerenciar' — contexto e autor da nota", () => {
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ evento: {} }) })
     })
     await gotoAdminLoggedIn(page)
-    await page.getByText("Chamado do Henrique").first().click()
+    await page.getByText("Chamado do Operador B").first().click()
     await page.getByPlaceholder(/Escrever nota interna/).fill("Ligar pro solicitante às 15h.")
     await page.getByRole("button", { name: "Adicionar nota" }).click()
-    await expect.poll(() => posted).toMatchObject({ autor: "Henrique", texto: "Ligar pro solicitante às 15h." })
+    await expect.poll(() => posted).toMatchObject({ autor: "Operador B", texto: "Ligar pro solicitante às 15h." })
   })
 
   test("lembra a última escolha de 'Quem escreve?' ao abrir outro chamado", async ({ page }) => {
     await mockAdminRoutes(page, {
       tasks: [
-        makeTask({ id: "d1", name: "Primeiro chamado", assignees: [{ id: 170628721, username: "Everson" }] }),
-        makeTask({ id: "d2", name: "Segundo chamado", assignees: [{ id: 170628721, username: "Everson" }] }),
+        makeTask({ id: "d1", name: "Primeiro chamado", assignees: [{ id: 170628721, username: "Operador A" }] }),
+        makeTask({ id: "d2", name: "Segundo chamado", assignees: [{ id: 170628721, username: "Operador A" }] }),
       ],
     })
     await gotoAdminLoggedIn(page)
     await page.getByText("Primeiro chamado").first().click()
     await page.locator('[data-slot="dialog-content"] [data-slot="select-trigger"]').last().click()
-    await page.getByRole("option", { name: "Henrique" }).click()
+    await page.getByRole("option", { name: "Operador B" }).click()
     await page.keyboard.press("Escape")
     await page.getByText("Segundo chamado").first().click()
-    await expect(page.locator('[data-slot="dialog-content"] [data-slot="select-trigger"]').last()).toContainText("Henrique")
+    await expect(page.locator('[data-slot="dialog-content"] [data-slot="select-trigger"]').last()).toContainText("Operador B")
   })
 })

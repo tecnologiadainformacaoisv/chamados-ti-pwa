@@ -8,7 +8,7 @@ const DISMISS_WINDOW_MS = 86400000 // 24h — mesma janela de use-push-notificat
 const DEVICE_ID_KEY = "admin_push_device_id"
 
 // Sem login por pessoa no admin (só ADMIN_SECRET compartilhado) — a inscrição de push
-// é por NAVEGADOR/DISPOSITIVO, não por "Everson"/"Henrique". Gerado uma vez, persistido
+// é por NAVEGADOR/DISPOSITIVO, não por "Operador A"/"Operador B". Gerado uma vez, persistido
 // — reenviar com o mesmo id sobrescreve no servidor (ver handleAdminSubscribe).
 function getDeviceId(): string {
   let id = localStorage.getItem(DEVICE_ID_KEY)

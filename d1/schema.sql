@@ -267,3 +267,9 @@ CREATE TABLE IF NOT EXISTS solicitacao_eventos (
   created_at     INTEGER NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_solicitacao_eventos ON solicitacao_eventos (solicitacao_id, created_at);
+
+-- Nomes de exibição dos operadores (fora do código, que é público). Preenchida por POST /admin/operadores.
+CREATE TABLE IF NOT EXISTS operadores (
+  id   INTEGER PRIMARY KEY,   -- id do operador (o mesmo de OPERADOR_IDS no Worker)
+  nome TEXT NOT NULL
+);

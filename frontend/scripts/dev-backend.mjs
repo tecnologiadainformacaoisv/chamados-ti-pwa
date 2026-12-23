@@ -73,13 +73,13 @@ function makeR2() {
 }
 
 const MIN = 60_000
-const OPERADOR = { everson: 170628721, henrique: 200498355 }
+const OPERADOR = { opA: 170628721, opB: 200498355 }
 const SOLICITANTES = [
-  ['Ana Paula Lima', 'ana.lima@institutosaovicente.com.br'],
-  ['Sérgio Lima', 'sergio.lima@institutosaovicente.com.br'],
-  ['Joana Alves', 'joana.alves@institutosaovicente.com.br'],
-  ['Levy Perdigão', 'levy.perdigao@institutosaovicente.com.br'],
-  ['Marta Dias', 'marta.dias@institutosaovicente.com.br'],
+  ['Solicitante Um', 'solicitante.um@exemplo.invalid'],
+  ['Solicitante Dois', 'solicitante.dois@exemplo.invalid'],
+  ['Solicitante Tres', 'solicitante.tres@exemplo.invalid'],
+  ['Solicitante Quatro', 'solicitante.quatro@exemplo.invalid'],
+  ['Solicitante Cinco', 'solicitante.cinco@exemplo.invalid'],
 ]
 
 // Dados de exemplo relativos a "agora", pra linha do dia e os prazos aparecerem vivos (atrasado, vence logo, etc.).
@@ -90,13 +90,13 @@ function semear(db) {
   }
   // [título, solicitante, status, prioridade(1 urgente,2 alta,3 normal), tipo, setor, operador, abertoHáMin, início(min atrás)|null, prazoEmMin|null, descrição]
   const chamados = [
-    ['Instalar scanner', 'Sérgio Lima', 'em atendimento', 3, 1, 3, OPERADOR.everson, 70, 50, -5, 'Scanner novo na mesa 4.'],
-    ['Impressora com cores erradas', 'Joana Alves', 'em atendimento', 2, 1, 0, OPERADOR.henrique, 90, 15, 15, 'Sai tudo amarelado.'],
-    ['Sem acesso ao sistema de prestação de contas', 'Levy Perdigão', 'aberto', 1, 7, 4, OPERADOR.everson, 20, null, 40, 'Aparece "acesso negado" desde cedo.'],
-    ['Acesso ao Claude da empresa', 'Levy Perdigão', 'aberto', 2, 7, 4, OPERADOR.henrique, 35, null, 205, 'Preciso para os arquivos da prestação de contas.'],
-    ['Arte para placa de porta', 'Marta Dias', 'aberto', 3, 6, 5, OPERADOR.everson, 10, null, 26 * 60, 'Placa A4 "Sala de reunião 2".'],
-    ['Plugin do navegador', 'Ana Paula Lima', 'pendente', 3, 2, 1, OPERADOR.henrique, 180, 120, null, 'Aguardando liberação do fornecedor.'],
-    ['Troca de mouse', 'Ana Paula Lima', 'encerrado', 3, 1, 1, OPERADOR.henrique, 300, 280, null, 'O mouse parou de clicar.'],
+    ['Instalar scanner', 'Solicitante Dois', 'em atendimento', 3, 1, 3, OPERADOR.opA, 70, 50, -5, 'Scanner novo na mesa 4.'],
+    ['Impressora com cores erradas', 'Solicitante Tres', 'em atendimento', 2, 1, 0, OPERADOR.opB, 90, 15, 15, 'Sai tudo amarelado.'],
+    ['Sem acesso ao sistema de prestação de contas', 'Solicitante Quatro', 'aberto', 1, 7, 4, OPERADOR.opA, 20, null, 40, 'Aparece "acesso negado" desde cedo.'],
+    ['Acesso ao Claude da empresa', 'Solicitante Quatro', 'aberto', 2, 7, 4, OPERADOR.opB, 35, null, 205, 'Preciso para os arquivos da prestação de contas.'],
+    ['Arte para placa de porta', 'Solicitante Cinco', 'aberto', 3, 6, 5, OPERADOR.opA, 10, null, 26 * 60, 'Placa A4 "Sala de reunião 2".'],
+    ['Plugin do navegador', 'Solicitante Um', 'pendente', 3, 2, 1, OPERADOR.opB, 180, 120, null, 'Aguardando liberação do fornecedor.'],
+    ['Troca de mouse', 'Solicitante Um', 'encerrado', 3, 1, 1, OPERADOR.opB, 300, 280, null, 'O mouse parou de clicar.'],
   ]
   for (const [nome, sol, status, prio, tipo, setor, op, aberto, inicio, prazo, desc] of chamados) {
     const id = crypto.randomUUID()
@@ -131,7 +131,7 @@ function semearInventario(db) {
     const id = crypto.randomUUID()
     db.prepare('INSERT INTO toners (id, equipamento_id, codigo, cor, capacidade_paginas, ciclo_dias_padrao, ativo, created_at) VALUES (?,?,?,?,?,?,1,?)')
       .run(id, equipId, codigo, cor, capacidade, ciclo, agora)
-    for (const d of recargasHa) db.prepare('INSERT INTO toner_recargas (id, toner_id, feita_em, autor) VALUES (?,?,?,?)').run(crypto.randomUUID(), id, agora - d * DIA, 'Everson')
+    for (const d of recargasHa) db.prepare('INSERT INTO toner_recargas (id, toner_id, feita_em, autor) VALUES (?,?,?,?)').run(crypto.randomUUID(), id, agora - d * DIA, 'Operador A')
   }
   toner(imp1, 'TN-1060', 'preto', 1000, null, [92, 48])        // ciclo real ~44 dias, última há 48: crítico
   toner(imp2, 'TN-2370', 'preto', 2600, null, [70, 40, 10])    // ciclo 30 dias, última há 10: ok
@@ -150,6 +150,7 @@ export async function iniciarBackend({ reset = false, silencioso = false } = {})
     try { db.exec(alter) } catch { /* já existe, ou a tabela ainda não existe */ }
   }
   db.exec(fs.readFileSync(path.join(RAIZ, 'd1', 'schema.sql'), 'utf8'))
+  db.exec("INSERT OR IGNORE INTO operadores (id, nome) VALUES (170628721, 'Operador A'), (200498355, 'Operador B')") // nomes só de teste
   const jaTem = db.prepare('SELECT COUNT(*) AS n FROM solicitantes').get().n
   if (!jaTem) semear(db)
   if (!db.prepare('SELECT COUNT(*) AS n FROM equipamentos').get().n) semearInventario(db)

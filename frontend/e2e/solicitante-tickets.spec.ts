@@ -86,7 +86,7 @@ test.describe("Meus Chamados / Histórico", () => {
   })
 
   test("link do WhatsApp aponta pro número do operador certo", async ({ page }) => {
-    const task = makeTask({ id: "t-wa", status: { status: "aberto" }, assignees: [{ id: 170628721, username: "Everson" }] })
+    const task = makeTask({ id: "t-wa", status: { status: "aberto" }, assignees: [{ id: 170628721, username: "Operador A" }] })
     await mockSolicitanteRoutes(page, { tasks: [task] })
     await gotoSolicitanteLoggedIn(page)
     await page.getByRole("tab", { name: /Meus Chamados/ }).click()

@@ -21,16 +21,16 @@ const SIT = {
   ok: { rot: "Atendido", chip: "bg-[#DCFCE7] text-[#166534]", passos: 3, barra: "bg-[#16A34A]" },
 } as const
 const CARDS_A: CartaoEx[] = [
-  { n: "0142", sit: "atend", t: "Impressora do financeiro não imprime", sub: "Everson está atendendo" },
+  { n: "0142", sit: "atend", t: "Impressora do financeiro não imprime", sub: "Operador A está atendendo" },
   { n: "0143", sit: "aberto", t: "Computador da recepção não liga", sub: "Aguardando a TI aceitar" },
-  { n: "0138", sit: "ok", t: "Acesso ao e-mail liberado", sub: "Atendido por Henrique" },
+  { n: "0138", sit: "ok", t: "Acesso ao e-mail liberado", sub: "Atendido por Operador B" },
   { n: "0144", sit: "espera", t: "Troca de toner da sala 3", sub: "Em espera, prazo pausado" },
 ]
 const CARDS_B: CartaoEx[] = [
-  { n: "0145", sit: "atend", t: "Wi-Fi caindo na sala de reuniões", sub: "Henrique está atendendo" },
-  { n: "0139", sit: "ok", t: "Senha do sistema redefinida", sub: "Atendido por Everson" },
+  { n: "0145", sit: "atend", t: "Wi-Fi caindo na sala de reuniões", sub: "Operador B está atendendo" },
+  { n: "0139", sit: "ok", t: "Senha do sistema redefinida", sub: "Atendido por Operador A" },
   { n: "0146", sit: "aberto", t: "Instalar o Excel no notebook novo", sub: "Aguardando a TI aceitar" },
-  { n: "0140", sit: "ok", t: "Ramal sem som corrigido", sub: "Atendido por Henrique" },
+  { n: "0140", sit: "ok", t: "Ramal sem som corrigido", sub: "Atendido por Operador B" },
 ]
 
 function CartaoExemplo({ c }: { c: CartaoEx }) {

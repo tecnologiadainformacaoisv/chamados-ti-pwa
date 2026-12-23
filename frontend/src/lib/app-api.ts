@@ -1,5 +1,6 @@
 import { API_BASE, AUTH_BASE, APP_SHARED_SECRET } from "@/lib/constants"
 import type { Task } from "@/lib/api"
+import { definirOperadores } from "@/lib/constants"
 
 export class AuthError extends Error {
   status?: number
@@ -111,7 +112,8 @@ export function isAuthExpired(err: unknown): boolean {
 }
 
 export async function fetchMyTasks(sessionToken: string): Promise<Task[]> {
-  const data = await apiRequest<{ tasks: Task[] }>(sessionToken, "GET", "/my-tasks")
+  const data = await apiRequest<{ tasks: Task[]; operadores?: Record<string, string> }>(sessionToken, "GET", "/my-tasks")
+  definirOperadores(data.operadores)
   return data.tasks ?? []
 }
 

@@ -104,7 +104,7 @@ export function CriarChamadoInline({
           <div className="flex flex-col gap-1.5">
             <Label className="text-xs">Atendente *</Label>
             <Select value={atendente} onValueChange={setAtendente}>
-              <SelectTrigger className="w-full"><SelectValue placeholder="Everson ou Henrique" /></SelectTrigger>
+              <SelectTrigger className="w-full"><SelectValue placeholder="Escolha o atendente" /></SelectTrigger>
               <SelectContent>
                 {Object.entries(OPERADORES).map(([id, nome]) => (
                   <SelectItem key={id} value={id}>{nome}</SelectItem>

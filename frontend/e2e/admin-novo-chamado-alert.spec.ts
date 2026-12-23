@@ -54,13 +54,13 @@ test.describe("Alerta de chamado novo", () => {
 
   // Regra do usuário (2026-10-16): aceitar NÃO muda o atendente. O chamado continua sendo de quem
   // o solicitante escolheu ("Quem vai atender?"), mesmo que seja outra pessoa que clique em Aceitar.
-  test("chamado do Henrique mostra 'Atendente: Henrique' e aceitar não troca o atendente", async ({ page }) => {
+  test("chamado do Operador B mostra 'Atendente: Operador B' e aceitar não troca o atendente", async ({ page }) => {
     let call = 0
     await mockAdminRoutes(page)
     await page.route(/\/admin\/tasks\?.*status=aberto/, (route) => {
       if (route.request().method() === "OPTIONS") return route.fallback()
       call++
-      const tasks = call === 1 ? [] : [makeTask({ id: "t-hen", name: "Chamado do Henrique", assignees: [{ id: 200498355, username: "Henrique" }] })]
+      const tasks = call === 1 ? [] : [makeTask({ id: "t-hen", name: "Chamado do Operador B", assignees: [{ id: 200498355, username: "Operador B" }] })]
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ total: tasks.length, tasks, truncated: false }) })
     })
     await gotoAdminLoggedIn(page)
@@ -68,7 +68,7 @@ test.describe("Alerta de chamado novo", () => {
     await page.locator('[title="Atualizar"]').click()
 
     await expect(page.getByText("🔔 Chamado novo")).toBeVisible()
-    await expect(page.getByText("Atendente: Henrique")).toBeVisible()
+    await expect(page.getByText("Atendente: Operador B")).toBeVisible()
 
     let accepted: Record<string, unknown> | null = null
     await page.route(/\/admin\/tasks\/t-hen$/, (route) => {

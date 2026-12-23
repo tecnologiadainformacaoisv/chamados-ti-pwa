@@ -96,7 +96,7 @@ test.describe("Dashboard", () => {
     await expect(page.getByText("Erro ao calcular métricas.")).toBeVisible({ timeout: 15_000 })
   })
 
-  // ---- Filtros do Dashboard (2026-11-24, "Everson ama filtros") ----
+  // ---- Filtros do Dashboard (2026-11-24, "Operador A ama filtros") ----
   const metricasDe = (url: string) => new URL(url).searchParams
 
   test("cada filtro vira parâmetro do pedido, aparece como etiqueta e some ao ser removido", async ({ page }) => {
@@ -139,15 +139,15 @@ test.describe("Dashboard", () => {
     await expect(page.getByText("Contando todos os 18 chamados desde o início")).toBeVisible()
   })
 
-  test("filtro por atendente (o que o Everson usa) manda o id do operador", async ({ page }) => {
+  test("filtro por atendente (o que o Operador A usa) manda o id do operador", async ({ page }) => {
     await mockAdminRoutes(page, { metrics: makeMetrics({ total: 18 }) })
     await gotoAdminLoggedIn(page)
     await abrirSecaoAdmin(page, "Dashboard")
     const pedido = page.waitForRequest((r) => /\/admin\/metrics/.test(r.url()) && metricasDe(r.url()).get("operador") === "170628721")
     await page.getByLabel("Atendente").click()
-    await page.getByRole("option", { name: "Everson" }).click()
+    await page.getByRole("option", { name: "Operador A" }).click()
     await pedido
-    await expect(page.getByRole("button", { name: "Remover filtro Atendente: Everson" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Remover filtro Atendente: Operador A" })).toBeVisible()
   })
 
   test("clicar numa barra de volume liga o filtro e clicar de novo desliga", async ({ page }) => {
@@ -202,7 +202,7 @@ test.describe("Dashboard", () => {
     await expect(page.getByText("Volume por prioridade")).toBeVisible()
     await expect(page.getByRole("button", { name: /Filtrar só por "Urgente"/ })).toContainText("4")
     await expect(page.getByText("Volume por atendente")).toBeVisible()
-    await expect(page.getByRole("button", { name: /Filtrar só por "Everson"/ })).toContainText("9")
+    await expect(page.getByRole("button", { name: /Filtrar só por "Operador A"/ })).toContainText("9")
   })
 
   // ---- Avaliação mensal da TI (2026-11-25) ----

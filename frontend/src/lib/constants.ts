@@ -47,9 +47,14 @@ export const SETORES: Opcao[] = [
   { orderindex: 8, name: "Outro", color: "#8d8d8d" },
 ]
 
-export const OPERADORES: Record<string, string> = {
-  "170628721": "Everson",
-  "200498355": "Henrique",
+// Nomes dos operadores NÃO ficam no código (repositório público): vêm do Worker em GET /admin/me
+// (campo `operadores`, id -> nome, guardado no D1) e entram aqui no login por definirOperadores().
+// É um objeto mutável de propósito: os componentes leem OPERADORES na hora de renderizar.
+export const OPERADORES: Record<string, string> = {}
+
+export function definirOperadores(mapa: Record<string, string> | undefined | null): void {
+  for (const k of Object.keys(OPERADORES)) delete OPERADORES[k]
+  if (mapa) Object.assign(OPERADORES, mapa)
 }
 
 export const PRIORITY_MAP: Record<string, { label: string; color: string }> = {

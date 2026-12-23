@@ -54,7 +54,7 @@ test.describe("Toners", () => {
   })
 
   test("registrar recarga pede confirmação, usa o autor lembrado e só então envia", async ({ page }) => {
-    await page.addInitScript(() => localStorage.setItem("admin_nota_autor", "Everson"))
+    await page.addInitScript(() => localStorage.setItem("admin_nota_autor", "Operador A"))
     await abrir(page)
     const corpos: Record<string, unknown>[] = []
     await page.route(/\/admin\/toners\/t-critico\/recarga$/, (route) => {
@@ -69,7 +69,7 @@ test.describe("Toners", () => {
     page.once("dialog", (d) => d.accept())
     await linha.getByRole("button", { name: "Registrar recarga" }).click()
     await expect.poll(() => corpos.length).toBe(1)
-    expect(corpos[0]).toMatchObject({ autor: "Everson" })
+    expect(corpos[0]).toMatchObject({ autor: "Operador A" })
   })
 
   test("'Desfazer última' só aparece em toner com recarga e pede confirmação", async ({ page }) => {

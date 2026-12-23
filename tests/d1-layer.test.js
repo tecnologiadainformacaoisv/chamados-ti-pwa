@@ -241,7 +241,7 @@ async function test(name, fn) {
   await test('filtro por operador encontra o chamado mesmo quando ele é o 2º+ atribuído, não o primeiro', async () => {
     const env = freshEnv();
     const chamado = await d1CreateChamado(env, { ...baseChamado, name: 'Multi-operador', assignee_id: 170628721 });
-    await d1SetAssignees(env, chamado.id, [170628721, 200498355]); // Everson (1º) + Henrique (2º)
+    await d1SetAssignees(env, chamado.id, [170628721, 200498355]); // Operador A (1º) + Operador B (2º)
 
     const porPrimeiro  = await d1ListChamados(env, { assigneeId: 170628721 });
     const porSegundo   = await d1ListChamados(env, { assigneeId: 200498355 });
@@ -396,8 +396,8 @@ async function test(name, fn) {
     await d1UpdateChamado(env, t.id, { startDate: 1000, dateClosed: 1000 + 600000 }); // 10min
 
     const m = await d1GetMetrics(env);
-    assert.strictEqual(m.tempoMedioPorOperador['170628721'].mediaMs, 600000, 'Everson deveria receber os 10min inteiros');
-    assert.strictEqual(m.tempoMedioPorOperador['200498355'].mediaMs, 600000, 'Henrique também deveria receber os 10min inteiros — não 5min cada');
+    assert.strictEqual(m.tempoMedioPorOperador['170628721'].mediaMs, 600000, 'Operador A deveria receber os 10min inteiros');
+    assert.strictEqual(m.tempoMedioPorOperador['200498355'].mediaMs, 600000, 'Operador B também deveria receber os 10min inteiros — não 5min cada');
     assert.strictEqual(m.tempoMedioPorOperador['170628721'].totalChamados, 1);
     assert.strictEqual(m.tempoMedioPorOperador['200498355'].totalChamados, 1);
   });
@@ -612,9 +612,9 @@ async function test(name, fn) {
   await test('d1CreateEvento grava uma nota e devolve o registro criado', async () => {
     const env = freshEnv();
     const created = await d1CreateChamado(env, baseChamado);
-    const evento = await d1CreateEvento(env, created.id, { autor: 'Henrique', texto: 'Testei aqui, parece ser hardware.' });
+    const evento = await d1CreateEvento(env, created.id, { autor: 'Operador B', texto: 'Testei aqui, parece ser hardware.' });
     assert.strictEqual(evento.tipo, 'nota');
-    assert.strictEqual(evento.autor, 'Henrique');
+    assert.strictEqual(evento.autor, 'Operador B');
     assert.strictEqual(evento.texto, 'Testei aqui, parece ser hardware.');
     assert.strictEqual(evento.de_valor, null);
   });
@@ -624,7 +624,7 @@ async function test(name, fn) {
     const created = await d1CreateChamado(env, baseChamado);
     await d1LogEvento(env, created.id, 'status', 'aberto', 'em atendimento');
     await new Promise(r => setTimeout(r, 2));
-    await d1CreateEvento(env, created.id, { autor: 'Everson', texto: 'Já tô olhando.' });
+    await d1CreateEvento(env, created.id, { autor: 'Operador A', texto: 'Já tô olhando.' });
     await new Promise(r => setTimeout(r, 2));
     await d1LogEvento(env, created.id, 'operador', null, '170628721');
 

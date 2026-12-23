@@ -1,4 +1,4 @@
-import { ADMIN_BASE } from "@/lib/constants"
+import { ADMIN_BASE, definirOperadores } from "@/lib/constants"
 
 // Mesmo shape que /admin/tasks devolve hoje — passa a task da ClickUp praticamente
 // direto (ver handleAdminListTasks em push-worker.js). Só os campos que o painel usa.
@@ -70,11 +70,13 @@ export async function adminRequest<T>(secret: string, path: string): Promise<T> 
   return res.json()
 }
 
-export type StaffInfo = { role: "admin" | "operador"; operadorId?: number }
+export type StaffInfo = { role: "admin" | "operador"; operadorId?: number; operadores?: Record<string, string> }
 
 // Valida a chave e diz quem entrou: admin (vê tudo) ou operador (só os chamados dele).
 export async function validateSecret(secret: string): Promise<StaffInfo> {
-  return adminRequest<StaffInfo>(secret, "/me")
+  const info = await adminRequest<StaffInfo>(secret, "/me")
+  definirOperadores(info.operadores) // nomes dos operadores vêm do D1, não do código
+  return info
 }
 
 export async function fetchTasks(secret: string, filtros: Filtros): Promise<{ tasks: Task[]; total: number; truncated: boolean }> {

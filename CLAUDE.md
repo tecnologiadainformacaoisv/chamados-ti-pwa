@@ -10,7 +10,7 @@
 
 Canal formal para o colaborador abrir e acompanhar chamados de suporte à TI, com prioridade e prazo (SLA) automáticos, e painel de gestão para a TI. Substitui o pedido informal por WhatsApp. Área: TI. Dono do sistema: TI. Responsável: responsável de TI.
 
-- **Produção:** v1.56.2 (26/11/2026) em `https://chamados.institutosaovicente.com.br/` (GitHub Pages por Actions). Painel da TI: `/admin.html` (PWA instalável, com contador de abertos no ícone).
+- **Produção:** v1.56.3 (23/12/2026) em `https://chamados.institutosaovicente.com.br/` (GitHub Pages por Actions). Painel da TI: `/admin.html` (PWA instalável, com contador de abertos no ícone).
 - **Stack:** front React + TypeScript + Vite (`frontend/`, build MPA com `index.html` do solicitante e `admin.html` da TI); back é um **Cloudflare Worker** (`push-worker.js`) com **D1** (chamados, solicitantes, eventos, equipamentos), **R2** (anexos) e **KV** (sessões, senhas, inscrições push). Push pelo Web Push (VAPID). O Worker não chama mais a ClickUp (desde 13/08/2026), e a ClickUp foi desvinculada em 22/12/2026 (ver Pendências).
 - **Repositório:** `tecnologiadainformacaoisv/chamados-ti-pwa` (**público**: nada de IP, série de equipamento, nome de pessoa ou chave), branch `main`.
 - **Estrutura:** `frontend/` (código de produção), `push-worker.js` + `wrangler.toml` (Worker), `d1/schema.sql`, `tests/` (4 suítes, `npm test` na raiz), `frontend/e2e/` (Playwright), `agente-toners/` (leitura diária de toners, roda no Windows), `docs/`. **Fora do padrão:** `index.html`, `admin.html`, `js/`, `css/`, `sw.js` e `manifest.json` na raiz são o front antigo, **retirado da produção em 12/08/2026** e mantido como caminho de rollback. Arquivar é a fase 4, em espera (ver Pendências).
@@ -45,8 +45,8 @@ Canal formal para o colaborador abrir e acompanhar chamados de suporte à TI, co
 
 ## Pendências que duram
 
-- 🟡 Operadores estão fixos no código (`frontend/src/lib/constants.ts` e `push-worker.js`, com nomes reais, em repositório público). Mover para tabela no D1 (já avaliado: risco alto, exige janela).
-- ✅ **ClickUp desvinculada (22/12/2026).** 24 chamados importados para o D1 (D1 = 576), 11 anexos importados, 391 comentários arquivados em `privado/` (390 eram mensagens automáticas), automação do `/webhook` e formulário público desativados na ClickUp (reversível), rotas temporárias removidas do Worker. Resta só: e-mail-para-ClickUp (não controlável por API) e, se quiser, encerrar a conta ClickUp (só o usuário).
+- ✅ Nomes dos operadores saíram do código (v1.56.3, 23/12/2026): ficam na tabela `operadores` do D1 (cadastro por `POST /admin/operadores`) e chegam ao painel por `/admin/me` e ao solicitante por `/api/my-tasks`. Só os IDs seguem no código. 🟡 Falta: telefones de WhatsApp dos operadores em `frontend/src/lib/constants.ts` e no front antigo da raiz (`js/`, `index.html`), ainda no repositório público.
+- ✅ **ClickUp desvinculada (22/12/2026).** 24 chamados importados para o D1 (D1 = 576), 11 anexos importados, 391 comentários arquivados em `privado/` (390 eram mensagens automáticas), automação do `/webhook` e formulário público desativados na ClickUp (reversível), rotas temporárias removidas do Worker. Resta só: e-mail-para-ClickUp (não controlável por API) A conta ClickUp é pessoal do usuário e **não será encerrada**: o objetivo era só desvincular do sistema.
 - ✅ Numeração de setor corrigida no D1 (23/12/2026): 57 chamados vindos da ClickUp depois de agosto estavam com o número da ClickUp; convertidos para o do app e conferidos contra a ClickUp. "Educação Permanente" (1 chamado) virou "Outro". Backup em `privado/backups-chamados/`.
 - 🟡 Agente de toners permanente e IP fixo nas impressoras.
 - 💡 Fase 4 (em espera pela diretoria): arquivar o front antigo da raiz; 4 comentários de código citam `_ux-design/`.

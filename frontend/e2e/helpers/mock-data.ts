@@ -22,7 +22,7 @@ export function makeTask(overrides: Record<string, unknown> = {}) {
     text_content: "",
     status: { status: "aberto" },
     priority: { priority: "urgent" },
-    assignees: [{ id: 170628721, username: "Everson" }],
+    assignees: [{ id: 170628721, username: "Operador A" }],
     solicitante: "Fulano de Tal",
     due_date: NOW + 3600_000,
     date_created: NOW - 60_000,

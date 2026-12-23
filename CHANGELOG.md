@@ -4,6 +4,12 @@ Todas as mudanças relevantes do Chamados de TI. Formato baseado em [Keep a Chan
 
 > Gerado em 22/12/2026 a partir das tags e dos commits (`feat`, `fix`, `refactor`, `perf`; `docs`, `chore` e `test` ficam de fora). A versão vive em `frontend/package.json` e nas tags `vX.Y.Z`. Daqui em diante, atualizar a cada versão.
 
+## [1.56.3] - 2026-12-23
+
+### Corrigido
+- nomes dos atendentes saem do codigo publico: ficam no banco (tabela operadores) e chegam ao painel e ao formulario pela sessao
+- contato do envio de notificacoes deixa de ser um e-mail e passa a ser o endereco do sistema
+
 ## [1.56.2] - 2026-11-26
 
 ### Corrigido

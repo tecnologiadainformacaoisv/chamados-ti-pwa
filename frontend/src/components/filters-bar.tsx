@@ -157,8 +157,8 @@ function CompactSelect({
           barra de filtros. Utilitário compartilhado com a coluna Solicitante da
           Tabela (ver .truncate-chip em index.css) em vez de max-w-* ad-hoc. */}
       <SelectTrigger size="sm" className="h-8 truncate-chip bg-transparent text-xs font-medium" style={{ "--truncate-chip-w": "12rem" } as CSSProperties}>
-        {/* Com um filtro escolhido o chip mostrava só "Henrique", sem dizer de QUE filtro
-            é (achado de UX 2026-10-16) — mantém o rótulo: "Operador: Henrique". */}
+        {/* Com um filtro escolhido o chip mostrava só "Operador B", sem dizer de QUE filtro
+            é (achado de UX 2026-10-16) — mantém o rótulo: "Operador: Operador B". */}
         {value !== TODOS && <span className="shrink-0 text-muted-foreground">{placeholder.split(":")[0]}:</span>}
         <SelectValue placeholder={placeholder}>{value === TODOS ? placeholder : undefined}</SelectValue>
       </SelectTrigger>

@@ -166,13 +166,13 @@ await test('separa arquivos acima do limite de 10MB', () => {
   assert.strictEqual(rejeitados[0], grande);
 });
 
-console.log('waNumberForTask (regressão do bug do dígito 9 do Everson)');
-await test('Everson (170628721) tem número de 13 dígitos com o 9 do celular', () => {
+console.log('waNumberForTask (regressão do bug do dígito 9 do Operador A)');
+await test('Operador A (170628721) tem número de 13 dígitos com o 9 do celular', () => {
   const num = A.waNumberForTask({ assignees: [{ id: 170628721 }] });
   assert.strictEqual(num, '5585989304648');
   assert.strictEqual(num.length, 13);
 });
-await test('Henrique (200498355) tem número de 13 dígitos', () => {
+await test('Operador B (200498355) tem número de 13 dígitos', () => {
   const num = A.waNumberForTask({ assignees: [{ id: 200498355 }] });
   assert.strictEqual(num, '5585999419866');
   assert.strictEqual(num.length, 13);
