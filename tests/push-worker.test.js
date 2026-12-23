@@ -3187,31 +3187,6 @@ async function test(name, fn) {
     assert.strictEqual(j.tasks.find(x => x.id === com).anexos_count, 2);
     assert.strictEqual(j.tasks.find(x => x.id === sem).anexos_count, 0);
   });
-  await test('corrigir-setor: só admin, valida, dryRun não grava, só troca se o valor atual é `de`, idempotente', async () => {
-    const aEnv = { ...env, SUBSCRIPTIONS: makeMockKV(), CHAMADOS_DB: freshD1() };
-    const A = { 'X-Admin-Secret': 'admin-secret' };
-    const fix = (h, b) => worker.fetch(req('POST', '/admin/corrigir-setor', { headers: h, body: JSON.stringify(b) }), aEnv);
-    const mk = (setor) => d1CreateChamado(aEnv, { name: 'x', priority: 3, tipo: 0, setor, solicitante: 'F', status: 'aberto', assignee_id: 200498355, assignee_ids: [200498355] });
-    const a = await mk(7), b = await mk(5);
-    const lista = [{ id: a.id, de: 7, para: 2 }, { id: b.id, de: 7, para: 3 }];
-    assert.strictEqual((await fix({}, { correcoes: lista })).status, 403);
-    assert.strictEqual((await fix(A, { correcoes: [] })).status, 400);
-    assert.strictEqual((await fix(A, { correcoes: [{ id: a.id, de: 'x', para: 1 }] })).status, 400);
-    const seco = await (await fix(A, { dryRun: true, correcoes: lista })).json();
-    assert.strictEqual(seco.aplicariam, 1);
-    assert.deepStrictEqual(seco.divergentes, [b.id]);
-    const get = async (id) => (await aEnv.CHAMADOS_DB.prepare('SELECT setor FROM chamados WHERE id = ?').bind(id).first()).setor;
-    assert.strictEqual(await get(a.id), 7, 'dryRun não grava');
-    const r = await (await fix(A, { correcoes: lista })).json();
-    assert.strictEqual(r.aplicados, 1);
-    assert.strictEqual(await get(a.id), 2);
-    assert.strictEqual(await get(b.id), 5, 'divergente fica como está');
-    const de_novo = await (await fix(A, { correcoes: lista })).json();
-    assert.strictEqual(de_novo.aplicados, 0);
-    const nulo = await (await fix(A, { correcoes: [{ id: a.id, de: 2, para: null }] })).json();
-    assert.strictEqual(nulo.aplicados, 1);
-    assert.strictEqual(await get(a.id), null);
-  });
   // ---------------- Banco que nunca rodou a migração do inventário (24/11/2026) ----------------
   // Bug de produção: o código foi publicado antes da migração e as abas Inventário e Toners ficaram
   // "Não foi possível carregar". Agora as rotas criam o esquema sozinhas no primeiro uso.

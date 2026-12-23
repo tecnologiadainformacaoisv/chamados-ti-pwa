@@ -47,6 +47,7 @@ Canal formal para o colaborador abrir e acompanhar chamados de suporte à TI, co
 
 - 🟡 Operadores estão fixos no código (`frontend/src/lib/constants.ts` e `push-worker.js`, com nomes reais, em repositório público). Mover para tabela no D1 (já avaliado: risco alto, exige janela).
 - ✅ **ClickUp desvinculada (22/12/2026).** 24 chamados importados para o D1 (D1 = 576), 11 anexos importados, 391 comentários arquivados em `privado/` (390 eram mensagens automáticas), automação do `/webhook` e formulário público desativados na ClickUp (reversível), rotas temporárias removidas do Worker. Resta só: e-mail-para-ClickUp (não controlável por API) e, se quiser, encerrar a conta ClickUp (só o usuário).
+- ✅ Numeração de setor corrigida no D1 (23/12/2026): 57 chamados vindos da ClickUp depois de agosto estavam com o número da ClickUp; convertidos para o do app e conferidos contra a ClickUp. "Educação Permanente" (1 chamado) virou "Outro". Backup em `privado/backups-chamados/`.
 - 🟡 Agente de toners permanente e IP fixo nas impressoras.
 - 💡 Fase 4 (em espera pela diretoria): arquivar o front antigo da raiz; 4 comentários de código citam `_ux-design/`.
 - 💡 Inventário de TI independente (`inventario-ti`) deve entrar aqui (decisão D5 no portfólio).

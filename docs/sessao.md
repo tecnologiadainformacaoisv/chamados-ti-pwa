@@ -27,7 +27,7 @@
 
 - 🟡 Nomes reais dos operadores no código (`frontend/src/lib/constants.ts`, `push-worker.js`, testes E2E) em repositório público: mover para tabela no D1; exige janela e testes.
 - ✅ ClickUp desvinculada: importação (24 chamados, 11 anexos), comentários em `privado/`, webhook e formulário desativados, rotas temporárias removidas do Worker (22/12/2026).
-- 🟡 O D1 mistura duas numerações de setor (antiga de 9 e a nova da ClickUp com Educação Permanente): conferir e corrigir os rótulos de setor dos chamados existentes.
+- ✅ Numeração de setor corrigida no D1 (23/12/2026): 57 chamados convertidos e conferidos; rota temporária removida.
 - 🟡 Redesign mobile aguardando ok do usuário.
 - 🟡 Agente de toners permanente e IP fixo das impressoras.
 - 💡 Arquivar o front antigo da raiz (fase 4, em espera pela diretoria).
