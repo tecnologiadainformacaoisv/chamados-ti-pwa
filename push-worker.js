@@ -284,6 +284,7 @@ async function routeRequest(request, env, ctx) {
       if (solEmailMatch) return handleAdminSetSolicitanteEmail(request, env, solEmailMatch[1]);
       const resetSenhaMatch = pathname.match(/^\/admin\/users\/([^/]+)\/reset-senha$/);
       if (resetSenhaMatch) return handleAdminResetSenha(request, env, resetSenhaMatch[1]);
+      if (pathname === '/admin/corrigir-setor') return handleAdminCorrigirSetor(request, env);
       if (pathname === '/admin/migrate-schema-anexos') return handleAdminMigrateSchemaAnexos(request, env);
       if (pathname === '/admin/subscribe/test') return handleAdminSubscribeTest(request, env);
       if (pathname === '/admin/subscribe') return handleAdminSubscribe(request, env);
@@ -4405,6 +4406,36 @@ async function handleAdminGetAnexo(request, env, anexoId) {
   return anexoResponse(obj, row.filename);
 }
 
+
+// POST /admin/corrigir-setor — correção ÚNICA (23/12/2026) da numeração de setor: chamados vindos da
+// ClickUp depois de agosto ficaram com o número da ClickUp em vez do número do app (SETORES).
+// Body: { correcoes: [{ id, de, para }], dryRun }. Só troca quando o valor atual é exatamente `de`
+// (idempotente; divergência é ignorada e listada). `para` pode ser null. Remover depois de usar.
+async function handleAdminCorrigirSetor(request, env) {
+  if (!(await isAdmin(request, env))) return unauthorized();
+  let body;
+  try { body = await request.json(); } catch { return jsonRes({ error: 'corpo inválido' }, 400); }
+  const lista = body && body.correcoes;
+  if (!Array.isArray(lista) || lista.length === 0 || lista.length > 100) return jsonRes({ error: 'correcoes: lista de 1 a 100' }, 400);
+  const num = (v) => Number.isInteger(v) && v >= 0 && v < 100;
+  for (const c of lista) {
+    if (!c || typeof c.id !== 'string' || !/^[A-Za-z0-9-]{3,40}$/.test(c.id) || !num(c.de) || !(c.para === null || num(c.para))) {
+      return jsonRes({ error: 'validação falhou', id: c && c.id }, 400);
+    }
+  }
+  if (new Set(lista.map(c => c.id)).size !== lista.length) return jsonRes({ error: 'id repetido na lista' }, 400);
+  const aplicar = [], divergentes = [];
+  for (const c of lista) {
+    const row = await env.CHAMADOS_DB.prepare('SELECT setor FROM chamados WHERE id = ?').bind(c.id).first();
+    if (row && row.setor === c.de) aplicar.push(c); else divergentes.push(c.id);
+  }
+  if (body.dryRun) return jsonRes({ dryRun: true, aplicariam: aplicar.length, divergentes });
+  if (aplicar.length) {
+    await env.CHAMADOS_DB.batch(aplicar.map(c =>
+      env.CHAMADOS_DB.prepare('UPDATE chamados SET setor = ? WHERE id = ? AND setor = ?').bind(c.para, c.id, c.de)));
+  }
+  return jsonRes({ ok: true, aplicados: aplicar.length, divergentes });
+}
 
 // =====================================================================
 // POST /admin/migrate-schema-anexos — migração de schema ÚNICA (Fase M2), cria a
