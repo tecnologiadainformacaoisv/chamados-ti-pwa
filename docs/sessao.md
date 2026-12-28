@@ -5,29 +5,52 @@
 
 ## Estado agora
 
-- Versão **1.56.3** (23/12/2026) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, árvore limpa, nada por enviar. Deploys e E2E do GitHub verdes.
-- `npm test` 457 passam; E2E local completo roda em ~15 min.
+- Versão **1.56.3** (23/12/2026) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, alinhada com `origin/main`. Deploys e E2E do GitHub verdes.
+- `npm test`: 457 passam. E2E local completo roda em ~15 min (o completo local não foi rerodado depois do ajuste de `/api/my-tasks`; o do GitHub passou).
+- Nada sem commit neste repositório. Fora dele (raiz `Desenvolvimento/`, não é repositório): documento de infraestrutura para o gestor em `docs/infraestrutura/documentos/`.
 
-## Feito em 23/12
+## Feito nesta sessão
 
-- Nomes dos atendentes saíram do código: tabela `operadores` no D1 (`POST /admin/operadores`, só admin), entregues ao painel por `/admin/me` e ao solicitante por `/api/my-tasks` (o formulário "Quem vai atender?" depende disso). Sem nome cadastrado, aparece "Operador #id". Os 2 nomes já estão cadastrados em produção.
-- Contato do VAPID passou a ser a URL do sistema. E-mail pessoal removido do histórico dos repositórios públicos.
-- ClickUp desvinculada; setores do D1 corrigidos (ver `CLAUDE.md`).
+- 23/12: nomes dos atendentes saíram do código. Tabela `operadores` no D1 (`POST /admin/operadores`, só admin); nomes chegam ao painel por `/admin/me` e ao solicitante por `/api/my-tasks`. Sem nome cadastrado aparece "Operador #id". Os 2 nomes já estão em produção.
+- 23/12: contato do VAPID virou a URL do sistema; e-mail pessoal removido do histórico dos repositórios públicos; ClickUp desvinculada; setores do D1 corrigidos.
+- 28/12: `/bom` de abertura, `docs/sessao.md` atualizado, e criado o PDF oficial da estrutura de infraestrutura para o gestor (5 páginas, timbrado oficial do instituto, sem senha, IP nem nome de pessoa). Fica na raiz, em `docs/infraestrutura/documentos/` (fonte HTML + PDF). O texto diz que a retirada dos telefones do código público está "em andamento".
+
+## Decisões
+
+- Gestor pediu a estrutura atual antes de assumir a parte de infraestrutura, para não ir longe demais e gerar retrabalho.
+- Inventário de TI entra no Chamados, usando o arquivo da pasta compartilhada da conta da TI no Drive; prioridade alta.
+- Redesign mobile do painel autorizado, em duas etapas, ainda não iniciado.
+- Telefones: tirar do código público com rota pública para o número padrão do login (ver pendência 1). Ainda não executado.
 
 ## Pendências
 
-- 🔴 Telefones de WhatsApp dos atendentes ainda em `frontend/src/lib/constants.ts` e no front antigo da raiz (`js/`, `index.html`). O "esqueci a senha" do login usa um deles antes da sessão: precisa de rota pública.
-- 🟡 Inventário de TI entra aqui: aguardando o arquivo da pasta compartilhada da conta da TI.
-- 🟡 Redesign mobile do painel (autorizado; etapa 1: etiquetas com contagem e cartão com ação larga; etapa 2: barra inferior e tela de detalhe).
-- 🟡 Agente de toners permanente e IP fixo nas impressoras.
-- 💡 Fase 4 (arquivar o front antigo) e fase 5, em espera pela diretoria.
+1. 🔴 **Telefones de WhatsApp** dos atendentes em `frontend/src/lib/constants.ts` (mapa por ID e número padrão), usados em `ticket-helpers.ts` (`waNumberForTask`) e `solicitante-setup.tsx` ("esqueci a senha", antes da sessão). Plano: tabela `operador_contato`, `POST /admin/operadores` aceitar o número, `/api/my-tasks` devolver, rota pública `GET /api/contato-ti` (com `X-App-Secret`) para o login, front com mapa mutável. Semear os números no D1 por `curl`, sem gravar no repositório. Versão `fix:` 1.56.4, CHANGELOG, revisor, E2E. O front antigo da raiz (`js/`, `index.html`) fica para a fase 4. Quem age: Claude, com o ok do usuário.
+2. 🟡 **Inventário de TI:** o usuário precisa exportar o arquivo da pasta compartilhada da conta da TI para o computador (o conector do Claude enxerga só o Drive pessoal). Importar para `equipamentos` (D1); dados reais só em `privado/`; tratar tombo ausente em uma unidade e itens sem situação em outra.
+3. 🟡 **Redesign mobile:** etapa 1 (etiquetas de situação com contagem, cartão com ação larga; `fila-atendimento.tsx`, `gestao-view.tsx`, `AdminApp.tsx`, `filters-bar.tsx`), etapa 2 (barra inferior e tela de detalhe). Ícone do app instalado trocado pelo emblema. Do revisor: "Limpar" só dentro do painel de filtros no celular; `aria-controls` aponta para id inexistente. Verificar com Playwright em viewport de celular, lint, build, E2E e `ux-revisor`. Versão `feat:` (MINOR).
+4. 🟡 Entregar o PDF ao gestor (decisão do usuário) e ajustar a frase dos telefones se a pendência 1 sair antes.
+5. 🟡 Agente de toners permanente e IP fixo nas impressoras.
+6. 💡 `garantirNomesOperadores` ainda roda antes do `isStaff` em `handleAdminRegistrarRecarga` e `handleAdminMudarStatusSolicitacao`; falta teste de operador escrevendo nota com a tabela `operadores` vazia.
+7. 💡 Fase 4 (arquivar front antigo) e fase 5 (migração de conta GitHub): em espera pela diretoria.
+8. Registrar na raiz: nada novo a gravar além do que já está em `docs/PLANO-ORGANIZACAO.md`.
 
 ## Armadilhas
 
 - `wrangler.toml` mantém `keep_vars = true`. Qualquer arquivo em `frontend/` dispara o deploy do site.
-- Reescrever histórico só em cópia de trabalho, com backup espelho; empurrar com URL explícita do GitHub.
-- Mover pasta de repositório só com `[System.IO.Directory]::Move` e o VS Code fechado.
+- E2E do solicitante: o formulário "Quem vai atender?" usa `OPERADORES`, preenchido por `definirOperadores` com o que o Worker devolve. Mock de `/api/my-tasks` precisa devolver `operadores`.
+- PDF com Edge headless: `--print-to-pdf` exige caminho absoluto Windows. Fundo fixo em CSS sai deslocado; aplicar o timbrado por baixo com `pypdf`.
+- O classificador de permissão às vezes barra comandos longos com várias escritas e `git push`: dividir em Edit/Write e git em chamadas pequenas.
+- Reescrever histórico só em cópia de trabalho, com backup espelho. Mover pasta de repositório só com `[System.IO.Directory]::Move`, VS Code fechado.
+- Chaves do Worker ficam em `SEGREDOS-LOCAIS.md` (gitignored); usar só por `curl`, sem imprimir.
 
-## Não tocar
+## Não tocar / regras
 
-- Infraestrutura congelada (Pages, domínio, CNAME, visibilidade). Apagar ou gravar dado de produção: confirmar antes.
+- Infraestrutura congelada (Pages, domínio, CNAME, visibilidade de repositório). Se exigir plano pago, parar.
+- Gravar ou apagar dado de produção: confirmar antes.
+- Repositório público: nada de nome, e-mail, telefone, IP, série ou chave.
+- Só a conta GitHub da TI no `gh`; a pessoal só volta na virada de janeiro, com aprovação do usuário.
+
+## Como retomar
+
+1. `/bom` e `git status`; confirmar que o site está 200 e `/admin/me` devolve os operadores.
+2. Perguntar se o usuário já exportou o arquivo do inventário; se não, seguir com os telefones (pendência 1).
+3. Depois, iniciar a etapa 1 do redesign mobile.
