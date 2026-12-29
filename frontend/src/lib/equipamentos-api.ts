@@ -40,6 +40,8 @@ export type Equipamento = {
   ambiente?: EquipAmbiente | null
   padronizado?: 0 | 1 | null
   inventariado_em?: number | null
+  /** JSON com os ids das fichas de quem usa. Com ficha ligada, responsável, setor e unidade são cópia dela. */
+  pessoas?: string | null
   chamadosTotal: number
   chamadosAbertos: number
   /** Chamados abertos nos últimos 30 dias (reincidência). */
@@ -52,7 +54,10 @@ export type EquipamentoResumo = Pick<Equipamento, "id" | "tombamento" | "tipo" |
 export type EquipamentoForm = Partial<
   Pick<Equipamento, "tombamento" | "tipo" | "marca" | "modelo" | "numero_serie" | "origem" | "fornecedor" | "setor" | "local" | "ip" | "status" | "observacao"
     | "identificacao" | "responsavel" | "responsavel_email" | "anydesk" | "hostname" | "configuracao" | "so" | "office" | "municipio" | "ambiente" | "inventariado_em">
-> & { ativo?: boolean; padronizado?: boolean | null }
+> & { ativo?: boolean; padronizado?: boolean | null; pessoas?: string[] }
+
+/** Quem pode ser escolhido como usuário de uma máquina (sem contato nem acesso: o operador também vê). */
+export type PessoaResumo = { id: string; nome: string; setor: string | null; unidade: string | null; desligada?: number }
 
 export type EquipEvento = { id: string; campo: string; de_valor: string | null; para_valor: string | null; autor: string | null; created_at: number }
 export type EquipChamado = { id: string; numero: number | null; name: string; status: string; date_created: number }
@@ -97,6 +102,8 @@ export function rotuloEquipamento(e: EquipamentoResumo): string {
   const modelo = [e.marca, e.modelo].filter(Boolean).join(" ")
   return [e.tombamento, [EQUIP_TIPO_LABEL[e.tipo], modelo].filter(Boolean).join(" ")].filter(Boolean).join(" · ")
 }
+
+export const fetchPessoas = (secret: string) => adminRequest<{ pessoas: PessoaResumo[] }>(secret, "/pessoas")
 
 export const fetchEquipamentos = (secret: string) => adminRequest<{ equipamentos: Equipamento[] }>(secret, "/equipamentos")
 

@@ -6,7 +6,7 @@ const equipamentos = () => [
   { id: "e1", tombamento: "F 0001", tipo: "impressora", marca: "Brother", modelo: "HL-1222", numero_serie: "SN-1", origem: "locado", fornecedor: "Locadora X", setor: 1, local: "Sala 3", status: "ativo", observacao: null, chamadosTotal: 3, chamadosAbertos: 1, chamados30d: 3 },
   { id: "e2", tombamento: "F 0002", tipo: "monitor", marca: "BPC", modelo: "20WV", numero_serie: null, origem: "patrimonio", fornecedor: null, setor: 0, local: "Recepção", status: "manutencao", observacao: null, chamadosTotal: 0, chamadosAbertos: 0 },
   { id: "e3", tombamento: null, tipo: "computador", marca: "Dell", modelo: null, numero_serie: null, origem: "patrimonio", fornecedor: null, setor: null, local: null, status: "reserva", observacao: null, chamadosTotal: 1, chamadosAbertos: 0 },
-  { id: "e4", tombamento: "I 0100", tipo: "notebook", marca: "Positivo", modelo: "Vision", numero_serie: null, origem: "patrimonio", fornecedor: null, setor: 2, local: null, status: "ativo", observacao: null, chamadosTotal: 0, chamadosAbertos: 0, identificacao: "EXEMPLO-01", responsavel: "Pessoa Exemplo", responsavel_email: "pessoa@exemplo.com", anydesk: "123456789", municipio: "Fortaleza", ambiente: "externo", padronizado: 0 },
+  { id: "e4", tombamento: "I 0100", tipo: "notebook", marca: "Positivo", modelo: "Vision", numero_serie: null, origem: "patrimonio", fornecedor: null, setor: 2, local: null, status: "ativo", observacao: null, chamadosTotal: 0, chamadosAbertos: 0, identificacao: "EXEMPLO-01", responsavel: "Pessoa Exemplo", responsavel_email: "pessoa@exemplo.com", pessoas: '["p1"]', anydesk: "123456789", municipio: "Fortaleza", ambiente: "externo", padronizado: 0 },
 ]
 
 // Linha da tabela (computador) ou cartão (celular).
@@ -144,11 +144,18 @@ test.describe("Inventário", () => {
     await dialogo.getByLabel("Tipo").click()
     await page.getByRole("option", { name: "Notebook" }).click()
     await dialogo.getByLabel("Número do AnyDesk").fill("987 654 321")
-    await dialogo.getByLabel("Responsável", { exact: true }).fill("Pessoa Nova")
+    await expect(dialogo.getByLabel("Setor")).toBeVisible()
+    await dialogo.getByLabel("Quem usa", { exact: true }).click()
+    await page.getByRole("option", { name: /Pessoa Nova/ }).click()
+    await dialogo.getByLabel("Adicionar outra pessoa").click()
+    await page.getByRole("option", { name: /Pessoa Exemplo/ }).click()
+    // Setor e unidade passam a vir da ficha.
+    await expect(dialogo.getByLabel("Setor")).toHaveCount(0)
     await dialogo.getByLabel("Data do inventário").fill("2026-12-29")
     await dialogo.getByRole("button", { name: "Salvar" }).click()
     await expect(dialogo).toHaveCount(0)
-    expect(enviado).toMatchObject({ tipo: "notebook", anydesk: "987 654 321", responsavel: "Pessoa Nova", padronizado: null, ambiente: null, inventariado_em: new Date("2026-12-29T12:00:00").getTime() })
+    expect(enviado).not.toHaveProperty("setor")
+    expect(enviado).toMatchObject({ tipo: "notebook", anydesk: "987 654 321", pessoas: ["p2", "p1"], padronizado: null, inventariado_em: new Date("2026-12-29T12:00:00").getTime() })
   })
 
   test("filtro que ficou sem resultado se limpa por um botão, e 'Todos' só fica marcado sem filtro", async ({ page }) => {
@@ -160,12 +167,14 @@ test.describe("Inventário", () => {
     await expect(page.getByText("4 equipamentos", { exact: true })).toBeVisible()
   })
 
-  test("fechar com alteração não salva pede confirmação; responsável sem e-mail avisa", async ({ page }) => {
-    await abrir(page)
+  test("fechar com alteração não salva pede confirmação; nome sem ficha ligada avisa", async ({ page }) => {
+    const lista = equipamentos()
+    Object.assign(lista[1], { responsavel: "Alguém" })
+    await abrir(page, lista)
     await page.getByRole("button", { name: /F 0002/ }).click()
     const dialogo = page.getByRole("dialog")
-    await dialogo.getByLabel("Responsável", { exact: true }).fill("Alguém")
-    await expect(dialogo.getByRole("status")).toContainText("Sem o e-mail, ninguém vê")
+    await expect(dialogo.getByRole("status")).toContainText('Anotado como "Alguém", sem ficha ligada')
+    await dialogo.getByRole("button", { name: "Deixar de uso comum" }).click()
     page.once("dialog", (d) => d.dismiss())
     await dialogo.getByRole("button", { name: "Cancelar" }).click()
     await expect(dialogo).toBeVisible()

@@ -44,7 +44,7 @@ const SECAO_META: Record<Secao, { titulo: string; subtitulo: string }> = {
   },
   inventario: {
     titulo: "Inventário",
-    subtitulo: "Equipamentos da TI, quem usa e onde cada um está.",
+    subtitulo: "Máquinas da TI, quem usa e onde cada uma está.",
   },
   toners: {
     titulo: "Toners",
@@ -56,7 +56,7 @@ const SECAO_META: Record<Secao, { titulo: string; subtitulo: string }> = {
   },
   acessos: {
     titulo: "Controle de Acessos",
-    subtitulo: "Contas no Titan e no OMIE, equipamento de cada pessoa e desligamentos.",
+    subtitulo: "Pessoas, contas no Titan e no OMIE, contato e desligamentos.",
   },
   usuarios: {
     titulo: "Usuários",
@@ -66,8 +66,11 @@ const SECAO_META: Record<Secao, { titulo: string; subtitulo: string }> = {
 
 function AdminShell() {
   const [secaoAtiva, setSecaoAtiva] = useState<Secao>("gestao")
+  // Atalho entre a ficha da pessoa e a máquina dela: abre a outra seção já no registro.
+  const [alvo, setAlvo] = useState<string>()
+  const irPara = (secao: Secao, id?: string) => { setAlvo(id); setSecaoAtiva(secao) }
   const meta = SECAO_META[secaoAtiva]
-  const { secret, logout } = useAdminAuth()
+  const { secret, logout, role } = useAdminAuth()
 
   // Alerta de chamado novo (2026-08-13) — montado uma vez só aqui, no shell que fica
   // vivo o tempo todo (independente da seção ativa), pra badge/som/caixa funcionarem
@@ -113,7 +116,7 @@ function AdminShell() {
       >
         <AppSidebar
           secaoAtiva={secaoAtiva}
-          onSecaoChange={setSecaoAtiva}
+          onSecaoChange={(s) => irPara(s)}
           sidebarMode={sidebarMode}
           onSidebarModeChange={setSidebarMode}
           onMouseEnter={() => sidebarMode === "hover" && setHovering(true)}
@@ -153,9 +156,9 @@ function AdminShell() {
             ) : secaoAtiva === "dashboard" ? (
               <DashboardView />
             ) : secaoAtiva === "inventario" ? (
-              <InventarioView />
+              <InventarioView abrirId={alvo} onAbrirPessoa={role === "admin" ? (id) => irPara("acessos", id) : undefined} />
             ) : secaoAtiva === "acessos" ? (
-              <ControleAcessosView />
+              <ControleAcessosView abrirId={alvo} onAbrirMaquina={(id) => irPara("inventario", id)} />
             ) : secaoAtiva === "toners" ? (
               <TonersView />
             ) : secaoAtiva === "solicitacoes" ? (

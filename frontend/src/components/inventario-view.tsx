@@ -23,7 +23,6 @@ import { SETORES, optionName } from "@/lib/constants"
 import {
   fetchEquipamentos,
   linkAnydesk,
-  EQUIP_AMBIENTE_LABEL,
   EQUIP_ORIGEM_LABEL,
   EQUIP_STATUS_LABEL,
   EQUIP_TIPO_LABEL,
@@ -69,9 +68,9 @@ function exportarCsv(lista: Equipamento[]) {
   const colunas: [string, (e: Equipamento) => unknown][] = [
     ["Tombamento", (e) => e.tombamento], ["Identificação", (e) => e.identificacao], ["Tipo", (e) => EQUIP_TIPO_LABEL[e.tipo]],
     ["Marca", (e) => e.marca], ["Modelo", (e) => e.modelo], ["Série", (e) => e.numero_serie], ["Situação", (e) => EQUIP_STATUS_LABEL[e.status]],
-    ["Origem", (e) => EQUIP_ORIGEM_LABEL[e.origem]], ["Fornecedor", (e) => e.fornecedor], ["Responsável", (e) => e.responsavel],
-    ["E-mail do responsável", (e) => e.responsavel_email], ["Setor", setorDe], ["Local", (e) => e.local], ["Município", (e) => e.municipio],
-    ["Ambiente", (e) => (e.ambiente ? EQUIP_AMBIENTE_LABEL[e.ambiente] : null)], ["Configuração", (e) => e.configuracao], ["Sistema", (e) => e.so],
+    ["Origem", (e) => EQUIP_ORIGEM_LABEL[e.origem]], ["Fornecedor", (e) => e.fornecedor], ["Quem usa", (e) => e.responsavel],
+    ["E-mail de quem usa", (e) => e.responsavel_email], ["Setor", setorDe], ["Local", (e) => e.local], ["Unidade", (e) => e.municipio],
+    ["Configuração", (e) => e.configuracao], ["Sistema", (e) => e.so],
     ["Office", (e) => e.office], ["Padronizado", (e) => (e.padronizado == null ? null : e.padronizado ? "Sim" : "Não")], ["AnyDesk", (e) => e.anydesk],
     ["Nome na rede", (e) => e.hostname], ["IP", (e) => e.ip],
     ["Data do inventário", (e) => (e.inventariado_em ? new Date(e.inventariado_em).toLocaleDateString("pt-BR") : null)], ["Observação", (e) => e.observacao],
@@ -89,7 +88,7 @@ function exportarCsv(lista: Equipamento[]) {
   URL.revokeObjectURL(url)
 }
 
-export function InventarioView() {
+export function InventarioView({ abrirId, onAbrirPessoa }: { abrirId?: string; onAbrirPessoa?: (id: string) => void }) {
   const { secret } = useAdminAuth()
   const isMobile = useIsMobile()
   const { data, isLoading, error, refetch } = useQuery({
@@ -103,7 +102,6 @@ export function InventarioView() {
   const [origem, setOrigem] = useState<string>(TODOS)
   const [setor, setSetor] = useState<string>(TODOS)
   const [municipio, setMunicipio] = useState<string>(TODOS)
-  const [ambiente, setAmbiente] = useState<string>(TODOS)
   const [soForaDoPadrao, setSoForaDoPadrao] = useState(false)
   const [filtrosAbertos, setFiltrosAbertos] = useState(false)
   const [soComChamado, setSoComChamado] = useState(false)
@@ -111,6 +109,12 @@ export function InventarioView() {
   const [pagina, setPagina] = useState(1)
   // null = fechado; "novo" = cadastro; objeto = edição
   const [editando, setEditando] = useState<Equipamento | "novo" | null>(null)
+  // Veio pelo atalho da ficha da pessoa: abre a máquina assim que a lista chegar.
+  const [pendente, setPendente] = useState(abrirId)
+  if (pendente && data) {
+    setPendente(undefined)
+    setEditando(data.equipamentos.find((e) => e.id === pendente) ?? null)
+  }
   const onNovo = () => setEditando("novo")
   const onAbrir = (e: Equipamento) => setEditando(e)
 
@@ -122,7 +126,6 @@ export function InventarioView() {
       if (origem !== TODOS && e.origem !== origem) return false
       if (setor !== TODOS && String(e.setor) !== setor) return false
       if (municipio !== TODOS && e.municipio !== municipio) return false
-      if (ambiente !== TODOS && e.ambiente !== ambiente) return false
       if (soForaDoPadrao && e.padronizado !== 0) return false
       if (soComChamado && !e.chamadosAbertos) return false
       if (soReincidentes && !reincidente(e)) return false
@@ -132,7 +135,7 @@ export function InventarioView() {
         .join(" ")
       return semAcento(alvo).includes(q)
     })
-  }, [data, busca, tipo, status, origem, setor, municipio, ambiente, soForaDoPadrao, soComChamado, soReincidentes])
+  }, [data, busca, tipo, status, origem, setor, municipio, soForaDoPadrao, soComChamado, soReincidentes])
 
   const todos = data?.equipamentos ?? []
   const porTipo = (Object.keys(EQUIP_TIPO_LABEL) as EquipTipo[])
@@ -144,11 +147,11 @@ export function InventarioView() {
   const setoresUsados = Object.fromEntries(SETORES.filter((x) => todos.some((e) => e.setor === x.orderindex)).map((x) => [String(x.orderindex), x.name]))
   const limpar = () => {
     setBusca("")
-    for (const f of [setTipo, setStatus, setOrigem, setSetor, setMunicipio, setAmbiente]) f(TODOS)
+    for (const f of [setTipo, setStatus, setOrigem, setSetor, setMunicipio]) f(TODOS)
     for (const f of [setSoForaDoPadrao, setSoComChamado, setSoReincidentes]) f(false)
     setPagina(1)
   }
-  const filtrosAtivos = [status, origem, setor, municipio, ambiente].filter((x) => x !== TODOS).length + Number(soComChamado) + Number(soReincidentes)
+  const filtrosAtivos = [status, origem, setor, municipio].filter((x) => x !== TODOS).length + Number(soComChamado) + Number(soReincidentes)
 
   const paginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA))
   const paginaAtual = Math.min(pagina, paginas)
@@ -167,7 +170,7 @@ export function InventarioView() {
           <Input
             value={busca}
             onChange={(e) => mudaFiltro(setBusca)(e.target.value)}
-            placeholder="Buscar por tombamento, responsável, modelo, série, AnyDesk ou local…"
+            placeholder="Buscar por tombamento, pessoa, modelo, série, AnyDesk ou local…"
             className="bg-card pl-9"
           />
         </label>
@@ -198,11 +201,10 @@ export function InventarioView() {
         </Button>
       )}
       {(!isMobile || filtrosAbertos) && (
-        <div className="grid grid-cols-2 gap-2 rounded-xl border bg-card p-3 lg:grid-cols-4 xl:grid-cols-7">
+        <div className="grid grid-cols-2 gap-2 rounded-xl border bg-card p-3 lg:grid-cols-3 xl:grid-cols-6">
           <Filtro valor={status} onChange={mudaFiltro(setStatus)} rotulo="Situação" opcoes={EQUIP_STATUS_LABEL} />
           <Filtro valor={setor} onChange={mudaFiltro(setSetor)} rotulo="Setor" opcoes={setoresUsados} />
-          <Filtro valor={municipio} onChange={mudaFiltro(setMunicipio)} rotulo="Município" opcoes={municipios} />
-          <Filtro valor={ambiente} onChange={mudaFiltro(setAmbiente)} rotulo="Ambiente" opcoes={EQUIP_AMBIENTE_LABEL} />
+          <Filtro valor={municipio} onChange={mudaFiltro(setMunicipio)} rotulo="Unidade" opcoes={municipios} />
           <Filtro valor={origem} onChange={mudaFiltro(setOrigem)} rotulo="Origem" opcoes={EQUIP_ORIGEM_LABEL} />
           <label className="flex min-h-9 cursor-pointer items-center gap-2 rounded-md border px-3 text-sm">
             <input type="checkbox" checked={soComChamado} onChange={(e) => mudaFiltro(setSoComChamado)(e.target.checked)} />
@@ -262,7 +264,7 @@ export function InventarioView() {
           )}
         </>
       )}
-      {editando && <EquipamentoForm equipamento={editando === "novo" ? null : editando} onClose={() => setEditando(null)} />}
+      {editando && <EquipamentoForm equipamento={editando === "novo" ? null : editando} onAbrirPessoa={onAbrirPessoa} onClose={() => setEditando(null)} />}
     </div>
   )
 }
@@ -304,7 +306,7 @@ function Tabela({ lista, onAbrir }: { lista: Equipamento[]; onAbrir: (e: Equipam
           <tr>
             <th scope="col" className={th}>Etiqueta</th>
             <th scope="col" className={th}>Equipamento</th>
-            <th scope="col" className={th}>Responsável</th>
+            <th scope="col" className={th}>Quem usa</th>
             <th scope="col" className={th}>Onde fica</th>
             <th scope="col" className={th}>Situação</th>
             <th scope="col" className={th}>Chamados</th>
@@ -341,7 +343,7 @@ function Tabela({ lista, onAbrir }: { lista: Equipamento[]; onAbrir: (e: Equipam
                 </td>
                 <td className="px-3 py-2 align-top">
                   {e.responsavel ?? <span className="text-muted-foreground">Uso comum</span>}
-                  {e.responsavel && !e.responsavel_email && <p className="text-xs text-amber-800 dark:text-amber-300">Sem e-mail</p>}
+                  {e.responsavel && !e.pessoas && <p className="text-xs text-amber-800 dark:text-amber-300">Sem ficha ligada</p>}
                 </td>
                 <td className="px-3 py-2 align-top">{ondeFica(e) || <span className="text-muted-foreground">Não informado</span>}</td>
                 <td className="px-3 py-2 align-top"><Situacao e={e} /></td>

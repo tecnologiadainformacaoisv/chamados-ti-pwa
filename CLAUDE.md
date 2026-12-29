@@ -10,7 +10,7 @@
 
 Canal formal para o colaborador abrir e acompanhar chamados de suporte à TI, com prioridade e prazo (SLA) automáticos, e painel de gestão para a TI. Substitui o pedido informal por WhatsApp. Área: TI. Dono do sistema: TI. Responsável: responsável de TI.
 
-- **Produção:** v1.58.0 (29/12/2026) em `https://chamados.institutosaovicente.com.br/` (GitHub Pages por Actions). Painel da TI: `/admin.html` (PWA instalável, com contador de abertos no ícone).
+- **Produção:** v1.59.0 (29/12/2026) em `https://chamados.institutosaovicente.com.br/` (GitHub Pages por Actions). Painel da TI: `/admin.html` (PWA instalável, com contador de abertos no ícone).
 - **Stack:** front React + TypeScript + Vite (`frontend/`, build MPA com `index.html` do solicitante e `admin.html` da TI); back é um **Cloudflare Worker** (`push-worker.js`) com **D1** (chamados, solicitantes, eventos, equipamentos), **R2** (anexos) e **KV** (sessões, senhas, inscrições push). Push pelo Web Push (VAPID). O Worker não chama mais a ClickUp (desde 13/08/2026), e a ClickUp foi desvinculada em 22/12/2026 (ver Pendências).
 - **Repositório:** `tecnologiadainformacaoisv/chamados-ti-pwa` (**público**: nada de IP, série de equipamento, nome de pessoa ou chave), branch `main`.
 - **Estrutura:** `frontend/` (código de produção), `push-worker.js` + `wrangler.toml` (Worker), `d1/schema.sql`, `tests/` (4 suítes, `npm test` na raiz), `frontend/e2e/` (Playwright), `agente-toners/` (leitura diária de toners, roda no Windows), `docs/`. **Fora do padrão:** `index.html`, `admin.html`, `js/`, `css/`, `sw.js` e `manifest.json` na raiz são o front antigo, **retirado da produção em 12/08/2026** e mantido como caminho de rollback. Arquivar é a fase 4, em espera (ver Pendências).
@@ -42,6 +42,7 @@ Canal formal para o colaborador abrir e acompanhar chamados de suporte à TI, co
 - Identidade sempre decidida pelo Worker, pela sessão; o front nunca diz quem é. Senha PBKDF2; 5 erros bloqueiam o login 15 min; admin também tem bloqueio por IP.
 - Anexo: 10 MB por arquivo. Excluir chamado é irreversível e só pelo painel.
 - Inventário: equipamento com responsável é de uso pessoal e só aparece no "Novo chamado" para quem tem aquele e-mail no cadastro (com nome e sem e-mail, só a TI vê). AnyDesk, responsável e série nunca saem em `/api/equipamentos`. Senha de AnyDesk nunca é guardada.
+- Pessoas e máquinas: a ficha do Controle de Acessos é a fonte. `equipamentos.pessoas` guarda os ids das fichas; responsável, e-mail, setor e município da máquina são cópia, refeita pelo Worker (`stmtsMaquinas`). Tipos de ficha: `colaborador` (pessoa), `conta` (adicional, com titular) e `setorial` (institucional, sem dono). `SETORES` (front) e `SETORES_NOMES` (Worker) têm a mesma ordem.
 - Controle de Acessos: só `admin`; sem senha ou credencial; ligação com equipamento e cadastro pelo e-mail; o sistema não bloqueia nada sozinho no Titan nem no OMIE.
 - Avaliação mensal da TI: só solicitante interno, uma vez por mês.
 

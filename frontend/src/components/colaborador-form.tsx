@@ -13,15 +13,18 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Skeleton } from "@/components/ui/skeleton"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useAdminAuth } from "@/hooks/use-admin-auth"
-import { adminPost, linkAnydesk, rotuloEquipamento, EQUIP_AMBIENTE_LABEL } from "@/lib/equipamentos-api"
+import { adminPost, linkAnydesk, rotuloEquipamento } from "@/lib/equipamentos-api"
 import { isSessionError } from "@/lib/api"
+import { SETORES } from "@/lib/constants"
 import {
+  CARGOS,
   OMIE_LABEL,
   TIPO_LABEL,
   TITAN_LABEL,
   excluirColaborador,
   fetchColaboradorEventos,
   motivosRevisar,
+  passarConta,
   rotuloValor,
   salvarColaborador,
   type ColabDados,
@@ -30,9 +33,11 @@ import {
   type ItemRevogacao,
 } from "@/lib/colaboradores-api"
 
+const deLista = (nomes: string[]) => Object.fromEntries(nomes.map((n) => [n, n]))
+
 const VAZIO = "nao-informado"
-const TEXTOS = ["nome", "email", "cargo", "grau", "setor", "gmail", "telefone", "omie_usuario", "omie_grupo", "observacao"] as const
-const LISTAS = ["tipo", "ambiente", "titan_situacao", "titan_nivel", "omie_situacao"] as const
+const TEXTOS = ["nome", "email", "unidade", "gmail", "telefone", "omie_usuario", "omie_grupo", "observacao"] as const
+const LISTAS = ["tipo", "cargo", "setor", "titular_id", "titan_situacao", "titan_nivel", "omie_situacao"] as const
 type Estado = Record<(typeof TEXTOS)[number] | (typeof LISTAS)[number], string>
 
 const deFicha = (c: Colaborador | null): Estado =>
@@ -43,7 +48,13 @@ const deFicha = (c: Colaborador | null): Estado =>
 
 const ouNulo = <T,>(v: string) => (v === VAZIO ? null : (v as T))
 
-export function ColaboradorForm({ ficha, onClose }: { ficha: Colaborador | null; onClose: () => void }) {
+export function ColaboradorForm({ ficha, todos, onAbrirFicha, onAbrirMaquina, onClose }: {
+  ficha: Colaborador | null
+  todos: Colaborador[]
+  onAbrirFicha: (id: string) => void
+  onAbrirMaquina: (id: string) => void
+  onClose: () => void
+}) {
   const { secret, logout } = useAdminAuth()
   const qc = useQueryClient()
   const [f, setF] = useState<Estado>(() => deFicha(ficha))
@@ -59,13 +70,14 @@ export function ColaboradorForm({ ficha, onClose }: { ficha: Colaborador | null;
     setInicial(JSON.stringify(novo))
   }
   const set = (k: keyof Estado, v: string) => setF((x) => ({ ...x, [k]: v }))
-  const fechar = () => {
-    if (JSON.stringify(f) !== inicial && !window.confirm("Descartar o que você alterou?")) return
-    onClose()
-  }
+  const podeSair = () => JSON.stringify(f) === inicial || window.confirm("Descartar o que você alterou?")
+  const fechar = () => podeSair() && onClose()
+  const pessoas = todos.filter((c) => c.tipo === "colaborador" && !c.desligado_em && c.id !== ficha?.id)
+  const unidades = [...new Set(todos.map((c) => c.unidade).filter((u): u is string => !!u))].sort()
   const atualizar = () => {
     qc.invalidateQueries({ queryKey: ["colaboradores"] })
-    qc.invalidateQueries({ queryKey: ["colaborador-eventos"] })
+    // A máquina copia nome, setor e unidade da ficha.
+    for (const k of ["colaborador-eventos", "equipamentos", "equipamento-eventos", "pessoas"]) qc.invalidateQueries({ queryKey: [k] })
   }
   const falhou = (e: unknown) => {
     if (isSessionError(e)) return logout()
@@ -79,6 +91,7 @@ export function ColaboradorForm({ ficha, onClose }: { ficha: Colaborador | null;
     for (const k of TEXTOS) if (!ficha || f[k] !== antes[k]) dados[k] = f[k].trim() || null
     for (const k of LISTAS) {
       if (ficha && f[k] === antes[k]) continue
+      if (k === "titular_id" && f.tipo !== "conta") continue // campo escondido: o Worker já limpa ao trocar o tipo
       dados[k] = k === "titan_nivel" ? (f[k] === VAZIO ? null : Number(f[k])) : ouNulo<string>(f[k])
     }
     return dados as ColabDados
@@ -105,6 +118,8 @@ export function ColaboradorForm({ ficha, onClose }: { ficha: Colaborador | null;
         <SelectTrigger id={`col-${k}`} className="w-full min-w-0"><SelectValue /></SelectTrigger>
         <SelectContent>
           {k !== "tipo" && <SelectItem value={VAZIO}>Não tem / não informado</SelectItem>}
+          {/* Valor antigo fora da lista continua visível até alguém trocar. */}
+          {f[k] !== VAZIO && !opcoes[f[k]] && <SelectItem value={f[k]}>{k === "titular_id" ? (ficha?.titular ?? "Pessoa desligada") : `${f[k]} (fora da lista)`}</SelectItem>}
           {Object.entries(opcoes).map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
         </SelectContent>
       </Select>
@@ -120,15 +135,22 @@ export function ColaboradorForm({ ficha, onClose }: { ficha: Colaborador | null;
         salvar.mutate()
       }}
     >
-      <Bloco titulo="Pessoa">
+      <Bloco titulo={f.tipo === "colaborador" ? "Pessoa" : "Conta"}>
         {texto("nome", "Nome", 120)}
         {escolha("tipo", "Tipo", TIPO_LABEL)}
         {texto("email", "E-mail institucional", 120, "email")}
-        {texto("cargo", "Cargo", 80)}
-        {texto("setor", "Setor", 60)}
-        {texto("grau", "Grau hierárquico", 60)}
-        {escolha("ambiente", "Ambiente", EQUIP_AMBIENTE_LABEL)}
-        {texto("telefone", "Telefone", 30, "tel")}
+        {f.tipo === "conta" && escolha("titular_id", "Titular (quem responde pela conta)", Object.fromEntries(pessoas.map((p) => [p.id, p.nome])))}
+        {f.tipo === "colaborador" && (
+          <>
+            {escolha("cargo", "Cargo", deLista(CARGOS))}
+            {escolha("setor", "Setor", deLista(SETORES.map((s) => s.name)))}
+            <Campo id="col-unidade" rotulo="Unidade ou município">
+              <Input id="col-unidade" value={f.unidade} maxLength={60} list="col-unidades" onChange={(e) => set("unidade", e.target.value)} />
+              <datalist id="col-unidades">{unidades.map((u) => <option key={u} value={u} />)}</datalist>
+            </Campo>
+            {texto("telefone", "Telefone", 30, "tel")}
+          </>
+        )}
         {texto("gmail", "E-mail alternativo", 120)}
       </Bloco>
       <Bloco titulo="Titan">
@@ -188,7 +210,7 @@ export function ColaboradorForm({ ficha, onClose }: { ficha: Colaborador | null;
               <TabsTrigger value="historico">Histórico</TabsTrigger>
             </TabsList>
             <TabsContent value="dados" className="pt-3">{formulario}</TabsContent>
-            <TabsContent value="vinculos" className="pt-3"><Vinculos ficha={ficha} onMudou={atualizar} onErro={falhou} onInicio={() => setErro(null)} erro={erro} /></TabsContent>
+            <TabsContent value="vinculos" className="pt-3"><Vinculos ficha={ficha} pessoas={pessoas} onAbrirFicha={(id) => podeSair() && onAbrirFicha(id)} onAbrirMaquina={(id) => podeSair() && onAbrirMaquina(id)} onMudou={atualizar} onErro={falhou} onInicio={() => setErro(null)} erro={erro} /></TabsContent>
             <TabsContent value="historico" className="pt-3"><Historico id={ficha.id} /></TabsContent>
           </Tabs>
         ) : (
@@ -201,7 +223,7 @@ export function ColaboradorForm({ ficha, onClose }: { ficha: Colaborador | null;
 
 const dataHora = (ms: number) => new Date(ms).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })
 
-function Vinculos({ ficha, onMudou, onErro, onInicio, erro }: { ficha: Colaborador; onMudou: () => void; onErro: (e: unknown) => void; onInicio: () => void; erro: string | null }) {
+function Vinculos({ ficha, pessoas, onAbrirFicha, onAbrirMaquina, onMudou, onErro, onInicio, erro }: { ficha: Colaborador; pessoas: Colaborador[]; onAbrirFicha: (id: string) => void; onAbrirMaquina: (id: string) => void; onMudou: () => void; onErro: (e: unknown) => void; onInicio: () => void; erro: string | null }) {
   const { secret } = useAdminAuth()
   const qc = useQueryClient()
   const gravar = useMutation({
@@ -210,6 +232,15 @@ function Vinculos({ ficha, onMudou, onErro, onInicio, erro }: { ficha: Colaborad
     onSuccess: onMudou,
     onError: onErro,
   })
+  const [para, setPara] = useState("")
+  const passar = useMutation({
+    // Depois de passar, a ficha já não tem o e-mail: guarda aqui se havia cadastro no Chamados.
+    mutationFn: async () => { const tinha = !!ficha.chamados; await passarConta(secret, ficha.id, para); return tinha },
+    onMutate: onInicio,
+    onSuccess: () => { setPara(""); onMudou() },
+    onError: onErro,
+  })
+  const recebe = pessoas.find((p) => p.id === para)
   const desativar = useMutation({
     mutationFn: async () => {
       await adminPost(secret, `/solicitantes/${encodeURIComponent(ficha.chamados!.nome)}/ativo`, { ativo: false })
@@ -227,17 +258,55 @@ function Vinculos({ ficha, onMudou, onErro, onInicio, erro }: { ficha: Colaborad
   ]
   return (
     <div className="flex flex-col gap-5">
+      {ficha.tipo === "conta" && (
+        <p className="text-sm">
+          Titular: {ficha.titular_id ? <Button variant="link" className="h-auto p-0" onClick={() => onAbrirFicha(ficha.titular_id!)}>{ficha.titular}</Button> : "ninguém. Escolha na aba Dados."}
+        </p>
+      )}
+      {ficha.tipo === "colaborador" && (
+        <section className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold">Contas</h3>
+          <ul className="divide-y rounded-lg border text-sm">
+            <li className="px-3 py-2 break-all">{ficha.email ?? "Sem conta principal"}{ficha.email && <span className="text-muted-foreground"> · principal</span>}</li>
+            {ficha.contas?.map((c) => (
+              <li key={c.id} className="px-3 py-2"><Button variant="link" className="h-auto p-0 break-all whitespace-normal" onClick={() => onAbrirFicha(c.id)}>{c.email ?? c.nome}</Button></li>
+            ))}
+          </ul>
+          {ficha.email && (
+            <div className="flex flex-wrap items-end gap-2">
+              <Campo id="col-passar" rotulo="Passar a conta principal para outra pessoa">
+                <Select value={para} onValueChange={setPara}>
+                  <SelectTrigger id="col-passar" className="w-64 max-w-full"><SelectValue placeholder="Escolha a pessoa" /></SelectTrigger>
+                  <SelectContent>{pessoas.map((p) => <SelectItem key={p.id} value={p.id}>{p.nome}</SelectItem>)}</SelectContent>
+                </Select>
+              </Campo>
+              <Button
+                variant="outline"
+                disabled={!recebe || passar.isPending}
+                onClick={() => window.confirm(`Passar ${ficha.email} (com Titan e OMIE) de ${ficha.nome} para ${recebe!.nome}?${recebe!.email ? ` Como ${recebe!.nome} já tem e-mail, esta vira uma conta adicional.` : ""}${ficha.chamados ? " A sessão aberta no Chamados com este e-mail será encerrada." : ""}`) && passar.mutate()}
+              >
+                Passar conta
+              </Button>
+            </div>
+          )}
+          {passar.isSuccess && (
+            <p role="status" className="text-sm font-medium">
+              Conta passada.{passar.data && " Agora, em Usuários, troque o nome do cadastro e redefina a senha."}
+            </p>
+          )}
+        </section>
+      )}
       <section className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold">Equipamento em uso</h3>
         {ficha.equipamentos.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Nenhum equipamento ligado a este e-mail no Inventário.</p>
+          <p className="text-sm text-muted-foreground">Nenhuma máquina ligada no Inventário.</p>
         ) : (
           <ul className="divide-y rounded-lg border">
             {ficha.equipamentos.map((e) => {
               const conectar = linkAnydesk(e.anydesk)
               return (
                 <li key={e.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
-                  <span>{[rotuloEquipamento({ ...e, setor: null, local: null }), e.identificacao].filter(Boolean).join(" · ")}</span>
+                  <Button variant="link" className="h-auto p-0 text-left whitespace-normal" onClick={() => onAbrirMaquina(e.id)}>{[rotuloEquipamento({ ...e, setor: null, local: null }), e.identificacao].filter(Boolean).join(" · ")}</Button>
                   {conectar && (
                     <Button asChild size="sm" variant="outline"><a href={conectar}><MonitorUp aria-hidden /> Conectar</a></Button>
                   )}
@@ -251,7 +320,7 @@ function Vinculos({ ficha, onMudou, onErro, onInicio, erro }: { ficha: Colaborad
         </p>
       </section>
 
-      <section className="flex flex-col gap-2">
+      {ficha.tipo === "colaborador" && <section className="flex flex-col gap-2">
         <h3 className="text-sm font-semibold">Desligamento</h3>
         {!ficha.desligado_em ? (
           <Button
@@ -282,7 +351,7 @@ function Vinculos({ ficha, onMudou, onErro, onInicio, erro }: { ficha: Colaborad
               </Button>
             )}
             {ficha.equipamentos.length > 0 && (
-              <p className="text-sm text-muted-foreground">Ao receber o equipamento de volta, troque o responsável dele no Inventário.</p>
+              <p className="text-sm text-muted-foreground">Ao receber o equipamento de volta, troque quem usa no Inventário.</p>
             )}
             <Button
               variant="link"
@@ -294,20 +363,22 @@ function Vinculos({ ficha, onMudou, onErro, onInicio, erro }: { ficha: Colaborad
             </Button>
           </>
         )}
-        {erro && <Alert variant="destructive" role="alert"><AlertDescription>{erro}</AlertDescription></Alert>}
-      </section>
+      </section>}
+      {erro && <Alert variant="destructive" role="alert"><AlertDescription>{erro}</AlertDescription></Alert>}
     </div>
   )
 }
 
 const ROTULO: Record<string, string> = {
-  nome: "Nome", email: "E-mail", tipo: "Tipo", cargo: "Cargo", setor: "Setor", titan_situacao: "Situação no Titan", titan_nivel: "Nível no Titan",
+  nome: "Nome", email: "E-mail", tipo: "Tipo", cargo: "Cargo", setor: "Setor", unidade: "Unidade", titular: "Titular", titan_situacao: "Situação no Titan", titan_nivel: "Nível no Titan",
   omie_situacao: "Situação no OMIE", omie_grupo: "Grupo no OMIE",
   desligado_em: "Desligamento", rev_titan_em: "Revogação no Titan", rev_omie_em: "Revogação no OMIE", rev_chamados_em: "Cadastro no Chamados", rev_equipamento_em: "Devolução do equipamento",
 }
 
 function descrever(e: ColabEvento): string {
   if (e.campo === "cadastro") return "Ficha criada"
+  if (e.campo === "conta_passada") return `Conta ${e.de_valor} passada para ${e.para_valor}`
+  if (e.campo === "conta_recebida") return `Conta recebida de ${e.de_valor}: ${e.para_valor}`
   const rotulo = ROTULO[e.campo] ?? e.campo
   if (e.campo.endsWith("_em")) return `${rotulo}: ${e.para_valor ? "registrado" : "desfeito"}`
   return `${rotulo}: de ${rotuloValor(e.campo, e.de_valor)} para ${rotuloValor(e.campo, e.para_valor)}`

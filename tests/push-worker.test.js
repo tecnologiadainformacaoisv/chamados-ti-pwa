@@ -2853,6 +2853,118 @@ async function test(name, fn) {
     assert.deepStrictEqual([p.email, p.chamados?.nome], ['novo@institutosaovicente.com.br', 'Pessoa']);
   });
 
+  await test('acessos x inventário: a máquina copia nome, setor e unidade das fichas e acompanha as mudanças', async () => {
+    const env = eqEnv();
+    const nova = async (d) => (await (await eqPost(env, '/admin/colaboradores', d)).json()).id;
+    const a = await nova({ nome: 'Pessoa A', email: 'a@exemplo.com', setor: 'RH', unidade: 'Unidade 1' });
+    const b = await nova({ nome: 'Pessoa B' });
+    assert.strictEqual((await eqPost(env, '/admin/colaboradores', { nome: 'X', setor: 'Inexistente' })).status, 400);
+    const { id } = await (await eqPost(env, '/admin/equipamentos', { tipo: 'notebook', setor: 0, pessoas: [a, b] })).json();
+    const maq = async () => (await (await eqGet(env, '/admin/equipamentos')).json()).equipamentos[0];
+    let m = await maq();
+    assert.deepStrictEqual([m.responsavel, m.responsavel_email, m.setor, m.municipio], ['Pessoa A e Pessoa B', 'a@exemplo.com', 2, 'Unidade 1']);
+    for (const pessoas of [['nao-existe'], [a, a], 'x', [1]]) assert.strictEqual((await eqPost(env, `/admin/equipamentos/${id}`, { pessoas })).status, 400);
+    assert.ok((await colabLista(env)).every(p => p.equipamentos.length === 1), 'as duas pessoas veem a máquina, mesmo sem e-mail');
+    await eqPost(env, `/admin/colaboradores/${a}`, { nome: 'Pessoa Nova', setor: 'TI' });
+    m = await maq();
+    assert.deepStrictEqual([m.responsavel, m.setor], ['Pessoa Nova e Pessoa B', 9]);
+    assert.strictEqual((await eqPost(env, `/admin/colaboradores/${a}`, { tipo: 'setorial' })).status, 409);
+    await eqPost(env, `/admin/colaboradores/${a}/excluir`, {});
+    m = await maq();
+    assert.deepStrictEqual([m.responsavel, JSON.parse(m.pessoas)], ['Pessoa B', [b]]);
+    const { eventos } = await (await eqGet(env, `/admin/equipamentos/${id}/eventos`)).json();
+    assert.ok(!JSON.stringify(eventos).includes('Pessoa Nova'), 'nome apagado sai do histórico');
+    await eqPost(env, `/admin/equipamentos/${id}`, { pessoas: [] });
+    m = await maq();
+    assert.deepStrictEqual([m.pessoas, m.responsavel], [null, null]);
+  });
+
+  await test('acessos: conta de função passa de uma pessoa para outra; operador só lê a lista de pessoas', async () => {
+    const env = { ...eqEnv(), OPERADOR_SECRETS: JSON.stringify({ 200498355: 'chave-do-operador' }) };
+    const op = { 'X-Admin-Secret': 'chave-do-operador' };
+    const nova = async (d) => (await (await eqPost(env, '/admin/colaboradores', d)).json()).id;
+    const sai = await nova({ nome: 'Sai', email: 'funcao@exemplo.com', titan_situacao: 'ativo', omie_situacao: 'ativo' });
+    const entra = await nova({ nome: 'Entra' });
+    const outra = await nova({ nome: 'Outra', email: 'outra@exemplo.com' });
+    assert.strictEqual((await eqPost(env, `/admin/colaboradores/${sai}/passar-conta`, { para: entra }, op)).status, 403);
+    assert.strictEqual((await eqPost(env, `/admin/colaboradores/${sai}/passar-conta`, { para: sai })).status, 400);
+    assert.strictEqual((await eqPost(env, `/admin/colaboradores/${sai}/passar-conta`, { para: entra })).status, 200);
+    let l = await colabLista(env);
+    const de = (n) => l.find(p => p.id === n);
+    assert.deepStrictEqual([de(sai).email, de(sai).titan_situacao, de(entra).email, de(entra).omie_situacao], [null, null, 'funcao@exemplo.com', 'ativo']);
+    // quem já tem conta própria recebe como conta adicional
+    assert.strictEqual((await eqPost(env, `/admin/colaboradores/${entra}/passar-conta`, { para: outra })).status, 200);
+    l = await colabLista(env);
+    const conta = l.find(p => p.tipo === 'conta');
+    assert.deepStrictEqual([conta.email, conta.titular_id, de(outra).email], ['funcao@exemplo.com', outra, 'outra@exemplo.com']);
+    assert.strictEqual((await eqPost(env, `/admin/colaboradores/${outra}`, { titular_id: sai })).status, 400);
+    assert.strictEqual((await eqPost(env, `/admin/colaboradores/${conta.id}`, { titular_id: sai })).status, 200);
+    const r = await eqGet(env, '/admin/pessoas', op);
+    assert.strictEqual(r.status, 200);
+    const { pessoas } = await r.json();
+    assert.deepStrictEqual(pessoas.map(p => p.nome), ['Entra', 'Outra', 'Sai']);
+    assert.deepStrictEqual(Object.keys(pessoas[0]).sort(), ['desligada', 'id', 'nome', 'setor', 'unidade'], 'operador não recebe contato nem acesso');
+    assert.strictEqual((await eqGet(env, '/admin/pessoas', {})).status, 403);
+  });
+
+  await test('acessos x inventário: ficha incompleta não apaga setor e unidade; excluir só troca o nome inteiro no histórico', async () => {
+    const env = { ...eqEnv(), OPERADOR_SECRETS: JSON.stringify({ 200498355: 'chave-do-operador' }) };
+    const nova = async (d) => (await (await eqPost(env, '/admin/colaboradores', d)).json()).id;
+    const ana = await nova({ nome: 'Ana', email: 'ana@exemplo.com' });
+    const mariana = await nova({ nome: 'Mariana', email: 'mariana@exemplo.com', cargo: 'Auxiliar' });
+    await eqPost(env, `/admin/colaboradores/${mariana}`, { cargo: 'Analista' });
+    await eqPost(env, `/admin/colaboradores/${mariana}`, { nome: 'Mariana B', email: 'mariana.b@exemplo.com' });
+    const { id } = await (await eqPost(env, '/admin/equipamentos', { tipo: 'notebook', setor: 3, municipio: 'Unidade 1', pessoas: [ana] })).json();
+    const maq = async (h) => (await (await eqGet(env, '/admin/equipamentos', h)).json()).equipamentos[0];
+    let m = await maq();
+    assert.deepStrictEqual([m.setor, m.municipio, m.responsavel_email], [3, 'Unidade 1', 'ana@exemplo.com']);
+    assert.ok(!('responsavel_email' in await maq({ 'X-Admin-Secret': 'chave-do-operador' })), 'operador não recebe o e-mail');
+    await eqPost(env, `/admin/equipamentos/${id}`, { pessoas: [ana, mariana] });
+    await eqPost(env, `/admin/colaboradores/${ana}/excluir`, {});
+    m = await maq();
+    assert.deepStrictEqual([m.responsavel, m.setor, m.municipio], ['Mariana B', 3, 'Unidade 1']);
+    const evs = JSON.stringify((await (await eqGet(env, `/admin/equipamentos/${id}/eventos`)).json()).eventos);
+    assert.ok(evs.includes('pessoa excluída e Mariana B') && !evs.includes('"Ana') && !evs.includes('"ana@'));
+    const dela = JSON.stringify((await (await eqGet(env, `/admin/colaboradores/${mariana}/eventos`)).json()).eventos);
+    assert.ok(dela.includes('Analista') && dela.includes('mariana@exemplo.com') && !dela.includes('excluída'));
+  });
+
+  await test('acessos: passar conta derruba a sessão antiga e não leva a máquina nem o e-mail alternativo', async () => {
+    const env = eqEnv();
+    const email = emailFor('Uso Antigo');
+    await d1CreateSolicitante(env, 'Uso Antigo', email);
+    const reg = await worker.fetch(req('POST', '/auth/register', { headers: { ...SECRET_HEADERS, 'CF-Connecting-IP': '10.6.7.1' }, body: JSON.stringify({ email, nome: 'Uso Antigo', password: 'senhaboa123' }) }), env);
+    const h = comSessao((await reg.json()).token);
+    const nova = async (d) => (await (await eqPost(env, '/admin/colaboradores', d)).json()).id;
+    const sai = await nova({ nome: 'Uso Antigo', email, gmail: 'pessoal@exemplo.com' });
+    const entra = await nova({ nome: 'Entra' });
+    await eqPost(env, '/admin/equipamentos', { tipo: 'notebook', responsavel: 'Uso Antigo', responsavel_email: email });
+    const ve = async () => (await worker.fetch(req('GET', '/api/equipamentos', { headers: h }), env)).status;
+    assert.strictEqual(await ve(), 200);
+    assert.strictEqual((await eqPost(env, `/admin/colaboradores/${sai}/passar-conta`, { para: entra })).status, 200);
+    assert.notStrictEqual(await ve(), 200);
+    const l = await colabLista(env);
+    const [s, e] = [l.find(p => p.id === sai), l.find(p => p.id === entra)];
+    assert.deepStrictEqual([s.equipamentos.length, s.gmail, e.equipamentos.length, e.gmail, e.email], [1, 'pessoal@exemplo.com', 0, null, email]);
+  });
+
+  await test('acessos x inventário: máquina de duas pessoas aparece para as duas ao abrir chamado, e só para elas', async () => {
+    const env = eqEnv();
+    const entra = async (nome, ip) => {
+      await d1CreateSolicitante(env, nome, emailFor(nome));
+      const reg = await worker.fetch(req('POST', '/auth/register', { headers: { ...SECRET_HEADERS, 'CF-Connecting-IP': ip }, body: JSON.stringify({ email: emailFor(nome), nome, password: 'senhaboa123' }) }), env);
+      return comSessao((await reg.json()).token);
+    };
+    const [h1, h2, h3] = [await entra('Uso Um', '10.6.6.1'), await entra('Uso Dois', '10.6.6.2'), await entra('Uso Tres', '10.6.6.3')];
+    const p1 = (await (await eqPost(env, '/admin/colaboradores', { nome: 'Uso Um', email: emailFor('Uso Um') })).json()).id;
+    const p2 = (await (await eqPost(env, '/admin/colaboradores', { nome: 'Uso Dois' })).json()).id;
+    await eqPost(env, '/admin/colaboradores', { nome: 'conta', tipo: 'conta', titular_id: p2, email: emailFor('Uso Dois') });
+    await eqPost(env, '/admin/equipamentos', { tipo: 'notebook', pessoas: [p1, p2] });
+    const ve = async (h) => (await (await worker.fetch(req('GET', '/api/equipamentos', { headers: h }), env)).json()).equipamentos;
+    assert.deepStrictEqual([(await ve(h1)).length, (await ve(h2)).length, (await ve(h3)).length], [1, 1, 0]);
+    assert.ok(!('pessoas' in (await ve(h1))[0]));
+  });
+
   await test('acessos: excluir apaga a ficha e o histórico; 404 se não existe', async () => {
     const env = eqEnv();
     const { id } = await (await eqPost(env, '/admin/colaboradores', { nome: 'Pessoa' })).json();

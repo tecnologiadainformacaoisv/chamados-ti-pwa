@@ -18,15 +18,17 @@ import { OMIE_LABEL, TIPO_LABEL, TITAN_LABEL, fetchColaboradores, motivosRevisar
 import { cn } from "@/lib/utils"
 
 const TODOS = "todos"
-type Grupo = "todos" | "revisar" | "colaborador" | "setorial" | "desligado"
+type Grupo = "todos" | "revisar" | "colaborador" | "conta" | "setorial" | "desligado"
 const GRUPOS: [Grupo, string, (c: Colaborador) => boolean][] = [
   ["todos", "Todos", () => true],
   ["revisar", "Revisar", (c) => motivosRevisar(c).length > 0],
-  ["colaborador", "Colaboradores", (c) => c.tipo === "colaborador" && !c.desligado_em],
-  ["setorial", "Contas de setor", (c) => c.tipo === "setorial" && !c.desligado_em],
+  ["colaborador", "Pessoas", (c) => c.tipo === "colaborador" && !c.desligado_em],
+  ["conta", "Contas adicionais", (c) => c.tipo === "conta"],
+  ["setorial", "Institucionais", (c) => c.tipo === "setorial" && !c.desligado_em],
   ["desligado", "Desligados", (c) => !!c.desligado_em],
 ]
 
+const onde = (c: Colaborador) => (c.tipo === "colaborador" ? [c.setor, c.unidade].filter(Boolean).join(" · ") : c.tipo === "conta" ? `Titular: ${c.titular ?? "ninguém"}` : "Institucional")
 const semAcento = (s: string) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
 const titan = (c: Colaborador) => (c.titan_situacao ? [TITAN_LABEL[c.titan_situacao], c.titan_nivel ? `nível ${c.titan_nivel}` : null].filter(Boolean).join(" · ") : null)
 const omie = (c: Colaborador) => (c.omie_situacao ? [OMIE_LABEL[c.omie_situacao], c.omie_grupo].filter(Boolean).join(" · ") : null)
@@ -34,7 +36,7 @@ const equipamentos = (c: Colaborador) => c.equipamentos.map((e) => e.identificac
 
 function exportar(lista: Colaborador[]) {
   const colunas: [string, (c: Colaborador) => unknown][] = [
-    ["Nome", (c) => c.nome], ["Tipo", (c) => TIPO_LABEL[c.tipo]], ["E-mail", (c) => c.email], ["Cargo", (c) => c.cargo], ["Setor", (c) => c.setor],
+    ["Nome", (c) => c.nome], ["Tipo", (c) => TIPO_LABEL[c.tipo]], ["E-mail", (c) => c.email], ["Cargo", (c) => c.cargo], ["Setor", (c) => c.setor], ["Unidade", (c) => c.unidade], ["Titular", (c) => c.titular],
     ["Titan", titan], ["OMIE", omie], ["Equipamento", equipamentos],
     ["Desligado em", (c) => (c.desligado_em ? new Date(c.desligado_em).toLocaleDateString("pt-BR") : null)],
     ["Revisar", (c) => motivosRevisar(c).join("; ")], ["Observação", (c) => c.observacao],
@@ -48,7 +50,7 @@ function exportar(lista: Colaborador[]) {
   URL.revokeObjectURL(url)
 }
 
-export function ControleAcessosView() {
+export function ControleAcessosView({ abrirId, onAbrirMaquina }: { abrirId?: string; onAbrirMaquina: (id: string) => void }) {
   const { secret } = useAdminAuth()
   const isMobile = useIsMobile()
   const { data, isLoading, error, refetch } = useQuery({ queryKey: ["colaboradores"], queryFn: () => fetchColaboradores(secret) })
@@ -58,11 +60,12 @@ export function ControleAcessosView() {
   const [sitTitan, setSitTitan] = useState(TODOS)
   const [sitOmie, setSitOmie] = useState(TODOS)
   // Guarda só o id: depois de salvar, a ficha aberta mostra o dado novo.
-  const [aberta, setAberta] = useState<string | null>(null)
+  const [aberta, setAberta] = useState<string | null>(abrirId ?? null)
+  const [unidade, setUnidade] = useState(TODOS)
   const [importando, setImportando] = useState(false)
   const [filtrosAbertos, setFiltrosAbertos] = useState(false)
-  const filtrosAtivos = [setor, sitTitan, sitOmie].filter((x) => x !== TODOS).length
-  const limpar = () => { setBusca(""); setGrupo("todos"); setSetor(TODOS); setSitTitan(TODOS); setSitOmie(TODOS) }
+  const filtrosAtivos = [setor, unidade, sitTitan, sitOmie].filter((x) => x !== TODOS).length
+  const limpar = () => { setBusca(""); setGrupo("todos"); setSetor(TODOS); setUnidade(TODOS); setSitTitan(TODOS); setSitOmie(TODOS) }
 
   const todos = useMemo(() => data?.colaboradores ?? [], [data])
   const filtrados = useMemo(() => {
@@ -71,12 +74,14 @@ export function ControleAcessosView() {
     return todos.filter((c) =>
       doGrupo(c) &&
       (setor === TODOS || c.setor === setor) &&
+      (unidade === TODOS || c.unidade === unidade) &&
       (sitTitan === TODOS || c.titan_situacao === sitTitan) &&
       (sitOmie === TODOS || c.omie_situacao === sitOmie) &&
-      (!q || semAcento([c.nome, c.email, c.cargo, c.setor, c.omie_usuario, c.gmail, equipamentos(c)].filter(Boolean).join(" ")).includes(q)),
+      (!q || semAcento([c.nome, c.email, c.cargo, c.setor, c.unidade, c.titular, c.omie_usuario, c.gmail, equipamentos(c)].filter(Boolean).join(" ")).includes(q)),
     )
-  }, [todos, busca, grupo, setor, sitTitan, sitOmie])
+  }, [todos, busca, grupo, setor, unidade, sitTitan, sitOmie])
   const setores = Object.fromEntries([...new Set(todos.map((c) => c.setor).filter((s): s is string => !!s))].sort().map((s) => [s, s]))
+  const unidades = Object.fromEntries([...new Set(todos.map((c) => c.unidade).filter((s): s is string => !!s))].sort().map((s) => [s, s]))
   const ficha = aberta && aberta !== "nova" ? (todos.find((c) => c.id === aberta) ?? null) : null
 
   return (
@@ -116,8 +121,9 @@ export function ControleAcessosView() {
               <SlidersHorizontal aria-hidden /> Filtros{filtrosAtivos > 0 ? ` (${filtrosAtivos})` : ""}
             </Button>
           )}
-          <div className={cn("grid gap-2 rounded-xl border bg-card p-3 sm:grid-cols-3", isMobile && !filtrosAbertos && "hidden")}>
+          <div className={cn("grid gap-2 rounded-xl border bg-card p-3 sm:grid-cols-2 lg:grid-cols-4", isMobile && !filtrosAbertos && "hidden")}>
             <Filtro rotulo="Setor" valor={setor} onChange={setSetor} opcoes={setores} />
+            <Filtro rotulo="Unidade" valor={unidade} onChange={setUnidade} opcoes={unidades} />
             <Filtro rotulo="Titan" valor={sitTitan} onChange={setSitTitan} opcoes={TITAN_LABEL} />
             <Filtro rotulo="OMIE" valor={sitOmie} onChange={setSitOmie} opcoes={OMIE_LABEL} />
           </div>
@@ -151,7 +157,7 @@ export function ControleAcessosView() {
                   <button type="button" onClick={() => setAberta(c.id)} className="flex w-full min-w-0 cursor-pointer flex-col gap-1 rounded-xl border bg-card p-4 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                     <span className="font-semibold">{c.nome}</span>
                     <span className="text-sm break-all text-muted-foreground">{c.email ?? "Sem e-mail"}</span>
-                    <span className="text-sm">{[c.setor, c.cargo].filter(Boolean).join(" · ")}</span>
+                    <span className="text-sm">{[c.tipo === "colaborador" ? c.cargo : null, onde(c)].filter(Boolean).join(" · ")}</span>
                     <span className="text-xs text-muted-foreground">Titan: {titan(c) ?? "não tem"} · OMIE: {omie(c) ?? "não tem"}</span>
                     <Alertas c={c} />
                   </button>
@@ -163,7 +169,7 @@ export function ControleAcessosView() {
               <table className="w-full text-sm">
                 <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
                   <tr>
-                    {["Pessoa", "Setor e cargo", "Titan", "OMIE", "Equipamento"].map((t) => (
+                    {["Pessoa", "Cargo e setor", "Titan", "OMIE", "Equipamento"].map((t) => (
                       <th key={t} scope="col" className="px-3 py-2 text-left font-medium whitespace-nowrap">{t}</th>
                     ))}
                   </tr>
@@ -175,12 +181,12 @@ export function ControleAcessosView() {
                         <button type="button" onClick={(e) => { e.stopPropagation(); setAberta(c.id) }} className="cursor-pointer rounded text-left font-medium focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none">
                           {c.nome}
                         </button>
-                        <p className="text-xs text-muted-foreground">{c.email ?? "Sem e-mail"}{c.tipo === "setorial" ? " · Conta de setor" : ""}</p>
+                        <p className="text-xs text-muted-foreground">{c.email ?? "Sem e-mail"}{c.contas?.length ? ` · mais ${c.contas.length} conta${c.contas.length > 1 ? "s" : ""}` : ""}</p>
                         <Alertas c={c} />
                       </td>
                       <td className="px-3 py-2 align-top">
-                        {c.setor ?? <span className="text-muted-foreground">Não informado</span>}
-                        {c.cargo && <p className="text-xs text-muted-foreground">{c.cargo}</p>}
+                        {c.tipo === "colaborador" && (c.cargo ?? <span className="text-muted-foreground">Cargo não informado</span>)}
+                        <p className={cn(c.tipo === "colaborador" && "text-xs text-muted-foreground")}>{onde(c)}</p>
                       </td>
                       <td className="px-3 py-2 align-top">{titan(c) ?? <span className="text-muted-foreground">Não tem</span>}</td>
                       <td className="px-3 py-2 align-top">{omie(c) ?? <span className="text-muted-foreground">Não tem</span>}</td>
@@ -193,7 +199,7 @@ export function ControleAcessosView() {
           )}
         </>
       )}
-      {(aberta === "nova" || ficha) && <ColaboradorForm key={aberta} ficha={ficha} onClose={() => setAberta(null)} />}
+      {(aberta === "nova" || ficha) && <ColaboradorForm key={aberta} ficha={ficha} todos={todos} onAbrirFicha={setAberta} onAbrirMaquina={onAbrirMaquina} onClose={() => setAberta(null)} />}
       {importando && <ImportarAcessos atuais={todos} onClose={() => setImportando(false)} />}
     </div>
   )

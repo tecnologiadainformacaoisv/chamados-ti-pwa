@@ -40,11 +40,12 @@ export const SETORES: Opcao[] = [
   { orderindex: 1, name: "Assistencial", color: "#ffc53d" },
   { orderindex: 2, name: "RH", color: "#eabd71" },
   { orderindex: 3, name: "Financeiro", color: "#ab4aba" },
-  { orderindex: 4, name: "Suprimentos", color: "#30a46c" },
+  { orderindex: 4, name: "Compras", color: "#30a46c" },
   { orderindex: 5, name: "Prestação de Contas", color: "#cf516c" },
   { orderindex: 6, name: "Controladoria", color: "#a18072" },
   { orderindex: 7, name: "Diretoria", color: "#e5484d" },
   { orderindex: 8, name: "Outro", color: "#8d8d8d" },
+  { orderindex: 9, name: "TI", color: "#0091ff" }, // mesma ordem de SETORES_NOMES no Worker
 ]
 
 // Nomes dos operadores NÃO ficam no código (repositório público): vêm do Worker em GET /admin/me

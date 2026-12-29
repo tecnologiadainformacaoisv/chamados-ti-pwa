@@ -2,9 +2,9 @@
 // e a leitura dos CSV exportados do Titan e do OMIE.
 
 import { adminRequest } from "@/lib/api"
-import { adminPost, type EquipAmbiente, type EquipTipo } from "@/lib/equipamentos-api"
+import { adminPost, type EquipTipo } from "@/lib/equipamentos-api"
 
-export type ColabTipo = "colaborador" | "setorial"
+export type ColabTipo = "colaborador" | "conta" | "setorial"
 export type TitanSituacao = "ativo" | "suspenso" | "inativo"
 export type OmieSituacao = "ativo" | "revogado"
 export type ItemRevogacao = "titan" | "omie" | "chamados" | "equipamento"
@@ -15,9 +15,11 @@ export type Colaborador = {
   tipo: ColabTipo
   email: string | null
   cargo: string | null
-  grau: string | null
   setor: string | null
-  ambiente: EquipAmbiente | null
+  /** Onde a pessoa trabalha (escritório, município ou unidade de saúde). */
+  unidade: string | null
+  /** Só em conta adicional: a pessoa que responde por ela. */
+  titular_id: string | null
   gmail: string | null
   telefone: string | null
   titan_situacao: TitanSituacao | null
@@ -34,16 +36,21 @@ export type Colaborador = {
   /** Ligados pelo e-mail, montados pelo Worker. */
   equipamentos: { id: string; tipo: EquipTipo; tombamento: string | null; identificacao: string | null; marca: string | null; modelo: string | null; anydesk: string | null }[]
   chamados: { nome: string; ativo: boolean } | null
+  /** Montados aqui, a partir de titular_id. */
+  titular?: string | null
+  contas?: Colaborador[]
 }
 
 export type ColabDados = Partial<
-  Pick<Colaborador, "nome" | "tipo" | "email" | "cargo" | "grau" | "setor" | "ambiente" | "gmail" | "telefone"
+  Pick<Colaborador, "nome" | "tipo" | "email" | "cargo" | "setor" | "unidade" | "titular_id" | "gmail" | "telefone"
     | "titan_situacao" | "titan_nivel" | "omie_usuario" | "omie_situacao" | "omie_grupo" | "observacao">
 > & { desligado?: boolean; revogado?: Partial<Record<ItemRevogacao, boolean>> }
 
 export type ColabEvento = { id: string; campo: string; de_valor: string | null; para_valor: string | null; autor: string | null; created_at: number }
 
-export const TIPO_LABEL: Record<ColabTipo, string> = { colaborador: "Colaborador", setorial: "Conta de setor" }
+export const TIPO_LABEL: Record<ColabTipo, string> = { colaborador: "Pessoa", conta: "Conta adicional", setorial: "Conta institucional" }
+
+export const CARGOS = ["Aprendiz", "Auxiliar", "Assistente", "Analista", "Assessoria", "Supervisão", "Coordenação", "Superintendência", "Diretoria", "Recepção", "Motorista"]
 export const TITAN_LABEL: Record<TitanSituacao, string> = { ativo: "Ativo", suspenso: "Suspenso", inativo: "Inativo" }
 export const OMIE_LABEL: Record<OmieSituacao, string> = { ativo: "Ativo", revogado: "Revogado" }
 
@@ -51,7 +58,7 @@ export const OMIE_LABEL: Record<OmieSituacao, string> = { ativo: "Ativo", revoga
 export function rotuloValor(campo: string, v: string | number | null | undefined): string {
   if (v == null || v === "") return "vazio"
   const s = String(v)
-  const mapas: Record<string, Record<string, string>> = { tipo: TIPO_LABEL, titan_situacao: TITAN_LABEL, omie_situacao: OMIE_LABEL, ambiente: { interno: "Interno", externo: "Externo" } }
+  const mapas: Record<string, Record<string, string>> = { tipo: TIPO_LABEL, titan_situacao: TITAN_LABEL, omie_situacao: OMIE_LABEL }
   return mapas[campo]?.[s] ?? s
 }
 
@@ -65,18 +72,31 @@ export function motivosRevisar(c: Colaborador): string[] {
     if (c.titan_situacao === "ativo") motivos.push("Desligado com Titan ativo")
     if (omieAtivo) motivos.push("Desligado com OMIE ativo")
     if (c.chamados?.ativo) motivos.push("Desligado com cadastro ativo no Chamados")
+    if (c.contas?.some((x) => x.titan_situacao === "ativo" || x.omie_situacao === "ativo")) motivos.push("Desligado com conta adicional ativa")
     if (c.equipamentos.length && !c.rev_equipamento_em) motivos.push("Desligado com equipamento")
   } else if (omieAtivo && (c.titan_situacao === "suspenso" || c.titan_situacao === "inativo")) {
     motivos.push("Titan parado, mas OMIE ativo")
   }
+  if (c.tipo === "conta" && !c.titular_id) motivos.push("Conta sem titular")
   if (omieAtivo && c.omie_grupo === "Administrador") {
-    if (c.tipo === "setorial") motivos.push("Conta de setor é Administrador no OMIE")
+    if (c.tipo === "setorial") motivos.push("Conta institucional é Administrador no OMIE")
     else if (c.email && !c.email.endsWith(DOMINIO)) motivos.push("E-mail de fora é Administrador no OMIE")
   }
   return motivos
 }
 
-export const fetchColaboradores = (secret: string) => adminRequest<{ colaboradores: Colaborador[] }>(secret, "/colaboradores")
+export async function fetchColaboradores(secret: string): Promise<{ colaboradores: Colaborador[] }> {
+  const { colaboradores } = await adminRequest<{ colaboradores: Colaborador[] }>(secret, "/colaboradores")
+  const nomes = new Map(colaboradores.map((c) => [c.id, c.nome]))
+  return {
+    colaboradores: colaboradores.map((c) => ({
+      ...c,
+      titular: c.titular_id ? (nomes.get(c.titular_id) ?? null) : null,
+      contas: colaboradores.filter((x) => x.titular_id === c.id),
+    })),
+  }
+}
+export const passarConta = (secret: string, id: string, para: string) => adminPost(secret, `/colaboradores/${id}/passar-conta`, { para })
 export const fetchColaboradorEventos = (secret: string, id: string) => adminRequest<{ eventos: ColabEvento[] }>(secret, `/colaboradores/${id}/eventos`)
 export const salvarColaborador = (secret: string, dados: ColabDados, id?: string) =>
   adminPost<{ id?: string; ok?: boolean }>(secret, `/colaboradores${id ? `/${id}` : ""}`, dados)
@@ -143,11 +163,8 @@ function doArquivo(sistema: "titan" | "omie", l: Record<string, string>): [keyof
     if (situacao === "ativo" || situacao === "suspenso" || situacao === "inativo") campos.push(["titan_situacao", "Situação no Titan", situacao])
     const nivel = Number(/[123]/.exec(l.niveldeacesso ?? "")?.[0])
     if (nivel) campos.push(["titan_nivel", "Nível", nivel])
-    texto("cargo", "Cargo", l.cargo)
-    texto("setor", "Setor", l.setor)
+    // Cargo e setor não vêm do arquivo: a fonte é a ficha, com listas fechadas.
     texto("telefone", "Telefone", l.telefone)
-    const ambiente = chave(l.ambiente ?? "")
-    if (ambiente === "interno" || ambiente === "externo") campos.push(["ambiente", "Ambiente", ambiente])
   } else {
     if (situacao === "aceito" || situacao === "ativo") campos.push(["omie_situacao", "Situação no OMIE", "ativo"])
     else if (situacao === "cancelado" || situacao === "inativo") campos.push(["omie_situacao", "Situação no OMIE", "revogado"])

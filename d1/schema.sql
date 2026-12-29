@@ -202,7 +202,8 @@ CREATE TABLE IF NOT EXISTS equipamentos (
   municipio         TEXT,
   ambiente          TEXT,                        -- interno | externo
   padronizado       INTEGER,                     -- 1 | 0 | NULL (não informado)
-  inventariado_em   INTEGER                      -- epoch ms
+  inventariado_em   INTEGER,                     -- epoch ms
+  pessoas           TEXT                         -- JSON com ids de colaboradores (quem usa); nome, e-mail, setor e município são cópia da ficha
 );
 -- Histórico de mudanças do equipamento (situação, setor, local, responsável, cadastro e remoção).
 CREATE TABLE IF NOT EXISTS equipamento_eventos (
@@ -304,7 +305,8 @@ CREATE TABLE IF NOT EXISTS colaboradores (
   id TEXT PRIMARY KEY, nome TEXT NOT NULL, tipo TEXT NOT NULL DEFAULT 'colaborador', email TEXT, cargo TEXT, grau TEXT,
   setor TEXT, ambiente TEXT, gmail TEXT, telefone TEXT, titan_situacao TEXT, titan_nivel INTEGER, omie_usuario TEXT,
   omie_situacao TEXT, omie_grupo TEXT, observacao TEXT, desligado_em INTEGER, rev_titan_em INTEGER, rev_omie_em INTEGER,
-  rev_chamados_em INTEGER, rev_equipamento_em INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+  rev_chamados_em INTEGER, rev_equipamento_em INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+  titular_id TEXT, unidade TEXT);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_colaboradores_email ON colaboradores (email) WHERE email IS NOT NULL;
 CREATE TABLE IF NOT EXISTS colaborador_eventos (
   id TEXT PRIMARY KEY, colaborador_id TEXT NOT NULL, campo TEXT NOT NULL, de_valor TEXT, para_valor TEXT,

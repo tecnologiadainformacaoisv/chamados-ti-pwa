@@ -17,15 +17,14 @@ import { useAdminAuth } from "@/hooks/use-admin-auth"
 import { SETORES, optionName } from "@/lib/constants"
 import { isSessionError } from "@/lib/api"
 import {
-  EQUIP_AMBIENTE_LABEL,
   EQUIP_ORIGEM_LABEL,
   EQUIP_STATUS_LABEL,
   EQUIP_TIPO_LABEL,
   ehComputador,
   fetchEquipamentoEventos,
+  fetchPessoas,
   linkAnydesk,
   salvarEquipamento,
-  type EquipAmbiente,
   type EquipEvento,
   type Equipamento,
   type EquipOrigem,
@@ -58,15 +57,15 @@ type Estado = {
   status: EquipStatus
   observacao: string
   identificacao: string
-  responsavel: string
-  responsavel_email: string
+  pessoas: string[]
+  /** Nome que veio da planilha, sem ficha ligada. */
+  semFicha: string
   anydesk: string
   hostname: string
   configuracao: string
   so: string
   office: string
   municipio: string
-  ambiente: string
   padronizado: string
   inventariado_em: string
 }
@@ -74,33 +73,41 @@ type Estado = {
 const vazio: Estado = {
   tombamento: "", tipo: "impressora", marca: "", modelo: "", numero_serie: "", origem: "patrimonio",
   fornecedor: "", setor: SEM_SETOR, local: "", ip: "", status: "ativo", observacao: "",
-  identificacao: "", responsavel: "", responsavel_email: "", anydesk: "", hostname: "", configuracao: "", so: "", office: "",
-  municipio: "", ambiente: NAO_INFORMADO, padronizado: NAO_INFORMADO, inventariado_em: "",
+  identificacao: "", pessoas: [], semFicha: "", anydesk: "", hostname: "", configuracao: "", so: "", office: "",
+  municipio: "", padronizado: NAO_INFORMADO, inventariado_em: "",
 }
 
 const deEquipamento = (e: Equipamento): Estado => ({
   tombamento: e.tombamento ?? "", tipo: e.tipo, marca: e.marca ?? "", modelo: e.modelo ?? "",
   numero_serie: e.numero_serie ?? "", origem: e.origem, fornecedor: e.fornecedor ?? "",
   setor: e.setor == null ? SEM_SETOR : String(e.setor), local: e.local ?? "", ip: e.ip ?? "", status: e.status, observacao: e.observacao ?? "",
-  identificacao: e.identificacao ?? "", responsavel: e.responsavel ?? "", responsavel_email: e.responsavel_email ?? "",
+  identificacao: e.identificacao ?? "", pessoas: e.pessoas ? (JSON.parse(e.pessoas) as string[]) : [], semFicha: e.pessoas ? "" : (e.responsavel ?? e.responsavel_email ?? ""),
   anydesk: e.anydesk ?? "", hostname: e.hostname ?? "", configuracao: e.configuracao ?? "", so: e.so ?? "", office: e.office ?? "",
-  municipio: e.municipio ?? "", ambiente: e.ambiente ?? NAO_INFORMADO,
+  municipio: e.municipio ?? "",
   padronizado: e.padronizado == null ? NAO_INFORMADO : e.padronizado ? "sim" : "nao", inventariado_em: dataParaCampo(e.inventariado_em),
 })
 
 // Texto vazio vira null: no servidor, `null` limpa o campo e `undefined` o deixaria como está.
 const nuloSeVazio = (v: string) => v.trim() || null
 
-export function EquipamentoForm({ equipamento, onClose }: { equipamento: Equipamento | null; onClose: () => void }) {
+export function EquipamentoForm({ equipamento, onAbrirPessoa, onClose }: { equipamento: Equipamento | null; onAbrirPessoa?: (id: string) => void; onClose: () => void }) {
   const { secret, logout } = useAdminAuth()
+  const { data: cadastro, error: erroPessoas } = useQuery({ queryKey: ["pessoas"], queryFn: () => fetchPessoas(secret) })
   const qc = useQueryClient()
   const [f, setF] = useState<Estado>(equipamento ? deEquipamento(equipamento) : vazio)
   const [inicial] = useState(() => JSON.stringify(f))
   const [erro, setErro] = useState<string | null>(null)
-  const fechar = () => {
-    if (JSON.stringify(f) !== inicial && !window.confirm("Descartar o que você alterou?")) return
-    onClose()
-  }
+  const podeSair = () => JSON.stringify(f) === inicial || window.confirm("Descartar o que você alterou?")
+  const fechar = () => podeSair() && onClose()
+  const original = JSON.parse(inicial) as Estado
+  const mudouPessoas = JSON.stringify(f.pessoas) !== JSON.stringify(original.pessoas) || f.semFicha !== original.semFicha
+  const comPessoa = f.pessoas.length > 0
+  const ficha = (id: string) => cadastro?.pessoas.find((p) => p.id === id)
+  const anotado = !!f.semFicha && !comPessoa
+  // O que a ficha da primeira pessoa não tem continua sendo preenchido aqui.
+  const primeira = comPessoa ? ficha(f.pessoas[0]) : undefined
+  const pedeSetor = !comPessoa || (!!primeira && !SETORES.some((s) => s.name === primeira.setor))
+  const pedeUnidade = !comPessoa || (!!primeira && !primeira.unidade)
   const set = <K extends keyof Estado>(k: K, v: Estado[K]) => setF((x) => ({ ...x, [k]: v }))
 
   const salvar = useMutation({
@@ -112,12 +119,15 @@ export function EquipamentoForm({ equipamento, onClose }: { equipamento: Equipam
           tombamento: nuloSeVazio(f.tombamento), tipo: f.tipo, marca: nuloSeVazio(f.marca), modelo: nuloSeVazio(f.modelo),
           numero_serie: nuloSeVazio(f.numero_serie), origem: f.origem,
           fornecedor: f.origem === "locado" ? nuloSeVazio(f.fornecedor) : null,
-          setor: f.setor === SEM_SETOR ? null : Number(f.setor), local: nuloSeVazio(f.local), ip: nuloSeVazio(f.ip), status: f.status,
+          // Com pessoa escolhida, setor e unidade vêm da ficha (o Worker copia).
+          ...(pedeSetor ? { setor: f.setor === SEM_SETOR ? null : Number(f.setor) } : {}),
+          ...(pedeUnidade ? { municipio: nuloSeVazio(f.municipio) } : {}),
+          ...(mudouPessoas ? { pessoas: f.pessoas } : {}),
+          local: nuloSeVazio(f.local), ip: nuloSeVazio(f.ip), status: f.status,
           observacao: nuloSeVazio(f.observacao),
-          identificacao: nuloSeVazio(f.identificacao), responsavel: nuloSeVazio(f.responsavel), responsavel_email: nuloSeVazio(f.responsavel_email),
+          identificacao: nuloSeVazio(f.identificacao),
           anydesk: nuloSeVazio(f.anydesk), hostname: nuloSeVazio(f.hostname), configuracao: nuloSeVazio(f.configuracao),
-          so: nuloSeVazio(f.so), office: nuloSeVazio(f.office), municipio: nuloSeVazio(f.municipio),
-          ambiente: f.ambiente === NAO_INFORMADO ? null : (f.ambiente as EquipAmbiente),
+          so: nuloSeVazio(f.so), office: nuloSeVazio(f.office),
           padronizado: f.padronizado === NAO_INFORMADO ? null : f.padronizado === "sim",
           inventariado_em: campoParaData(f.inventariado_em),
         },
@@ -126,6 +136,7 @@ export function EquipamentoForm({ equipamento, onClose }: { equipamento: Equipam
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["equipamentos"] })
       qc.invalidateQueries({ queryKey: ["equipamento-eventos"] })
+      qc.invalidateQueries({ queryKey: ["colaboradores"] })
       onClose()
     },
     onError: (e) => {
@@ -177,31 +188,52 @@ export function EquipamentoForm({ equipamento, onClose }: { equipamento: Equipam
       </Bloco>
 
       <Bloco titulo="Quem usa e onde fica">
-        {texto("responsavel", "eq-responsavel", "Responsável", 100)}
-        <Campo id="eq-responsavel-email" rotulo="E-mail do responsável">
-          <Input id="eq-responsavel-email" type="email" value={f.responsavel_email} maxLength={120} onChange={(e) => set("responsavel_email", e.target.value)} />
-        </Campo>
-        <p className="-mt-1 text-xs text-muted-foreground sm:col-span-2">
-          Ao abrir um chamado, o equipamento só aparece para quem entra com esse e-mail. Deixe os dois em branco se ele é de uso comum.
-        </p>
-        {f.responsavel.trim() && !f.responsavel_email.trim() && (
-          <p role="status" className="-mt-1 text-xs font-medium text-amber-800 sm:col-span-2 dark:text-amber-300">
-            Sem o e-mail, ninguém vê este equipamento ao abrir um chamado.
+        <div className="flex flex-col gap-2 sm:col-span-2">
+          {f.pessoas.map((id) => (
+            <div key={id} className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-1.5 text-sm">
+              <span className="min-w-0 flex-1">
+                {ficha(id)?.nome ?? (cadastro ? "Pessoa não encontrada" : "Carregando…")}{ficha(id)?.desligada ? " (desligada)" : ""}
+                <span className="block text-xs text-muted-foreground">{[ficha(id)?.setor, ficha(id)?.unidade].filter(Boolean).join(" · ")}</span>
+              </span>
+              {onAbrirPessoa && <Button type="button" size="sm" variant="ghost" onClick={() => podeSair() && onAbrirPessoa(id)}>Ver ficha</Button>}
+              <Button type="button" size="sm" variant="ghost" aria-label={`Tirar ${ficha(id)?.nome ?? "pessoa"}`} onClick={() => set("pessoas", f.pessoas.filter((x) => x !== id))}>Tirar</Button>
+            </div>
+          ))}
+          {anotado && (
+            <div className="flex flex-wrap items-center gap-2 text-sm">
+              <p role="status" className="text-amber-800 dark:text-amber-300">Anotado como "{f.semFicha}", sem ficha ligada. Escolha a pessoa abaixo.</p>
+              <Button type="button" variant="outline" size="sm" onClick={() => set("semFicha", "")}>Deixar de uso comum</Button>
+            </div>
+          )}
+          {f.pessoas.length < 5 && (
+            <Campo id="eq-pessoa" rotulo={comPessoa ? "Adicionar outra pessoa" : "Quem usa"}>
+              <Select value="" onValueChange={(id) => setF((x) => ({ ...x, pessoas: [...x.pessoas, id] }))}>
+                <SelectTrigger id="eq-pessoa" className="w-full min-w-0"><SelectValue placeholder={comPessoa || anotado ? "Escolha a pessoa" : "Uso comum. Escolha se for de alguém"} /></SelectTrigger>
+                <SelectContent>
+                  {cadastro?.pessoas.filter((p) => !p.desligada && !f.pessoas.includes(p.id)).map((p) => <SelectItem key={p.id} value={p.id}>{[p.nome, p.setor].filter(Boolean).join(" · ")}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </Campo>
+          )}
+          {erroPessoas && <p role="alert" className="text-xs text-destructive">Não foi possível carregar a lista de pessoas.</p>}
+          <p className="text-xs text-muted-foreground">
+            {comPessoa
+              ? `${pedeSetor || pedeUnidade ? "A ficha não tem setor ou unidade: preencha abaixo." : "Setor e unidade vêm da ficha da pessoa."} Ao abrir um chamado, só quem está aqui vê esta máquina.`
+              : anotado
+              ? "Enquanto não escolher, a máquina não é de uso comum: os outros não a veem ao abrir um chamado."
+              : "De uso comum: todos veem ao abrir um chamado. A lista de pessoas vem do Controle de Acessos."}
           </p>
-        )}
-        <Campo id="eq-setor" rotulo="Setor">
+        </div>
+        {pedeSetor && <Campo id="eq-setor" rotulo="Setor">
           <Escolha
             id="eq-setor"
             valor={f.setor}
             onChange={(v) => set("setor", v)}
             opcoes={{ [SEM_SETOR]: "Não informado", ...Object.fromEntries(SETORES.map((s) => [String(s.orderindex), s.name])) }}
           />
-        </Campo>
+        </Campo>}
         {texto("local", "eq-local", "Local", 120, "Sala 3, mesa 2")}
-        {texto("municipio", "eq-municipio", "Município", 60)}
-        <Campo id="eq-ambiente" rotulo="Ambiente">
-          <Escolha id="eq-ambiente" valor={f.ambiente} onChange={(v) => set("ambiente", v)} opcoes={{ [NAO_INFORMADO]: "Não informado", ...EQUIP_AMBIENTE_LABEL }} />
-        </Campo>
+        {pedeUnidade && texto("municipio", "eq-municipio", "Unidade ou município", 60)}
       </Bloco>
 
       {computador && (
@@ -295,7 +327,7 @@ const dataHora = (ms: number) => new Date(ms).toLocaleString("pt-BR", { dateStyl
 function descreverEvento(e: EquipEvento): string {
   if (e.campo === "cadastro") return "Equipamento cadastrado"
   if (e.campo === "ativo") return e.para_valor === "1" ? "Voltou para a lista" : "Removido da lista"
-  const rotulo = { status: "Situação", setor: "Setor", local: "Local", responsavel: "Responsável", responsavel_email: "E-mail do responsável" }[e.campo] ?? e.campo
+  const rotulo = { status: "Situação", setor: "Setor", local: "Local", municipio: "Unidade", responsavel: "Quem usa", responsavel_email: "E-mail de quem usa" }[e.campo] ?? e.campo
   const valor = (v: string | null) => {
     if (v == null) return "não informado"
     if (e.campo === "status") return EQUIP_STATUS_LABEL[v as EquipStatus] ?? v

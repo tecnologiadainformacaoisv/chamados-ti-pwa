@@ -163,6 +163,10 @@ export async function mockAdminRoutes(
   await on(page, "**/admin/solicitantes", "POST", (route) => fulfillJson(route, { ok: true }))
   await on(page, /\/admin\/solicitantes\/[^/]+\/ativo/, "POST", (route) => fulfillJson(route, { ok: true }))
   await on(page, "**/admin/equipamentos", "GET", (route) => fulfillJson(route, { equipamentos: opts.equipamentos ?? [] }))
+  await on(page, "**/admin/pessoas", "GET", (route) => fulfillJson(route, { pessoas: [
+    { id: "p1", nome: "Pessoa Exemplo", setor: "RH", unidade: "Escritório" },
+    { id: "p2", nome: "Pessoa Nova", setor: "Compras", unidade: "Escritório" },
+  ] }))
   await on(page, "**/admin/equipamentos", "POST", (route) => fulfillJson(route, { id: "eq-novo" }, 201))
   await on(page, /\/admin\/equipamentos\/[^/]+\/eventos$/, "GET", (route) => fulfillJson(route, opts.equipamentoEventos ?? { eventos: [], chamados: [] }))
   await on(page, /\/admin\/equipamentos\/[^/]+$/, "POST", (route) => fulfillJson(route, { ok: true }))

@@ -4,6 +4,20 @@ Todas as mudanças relevantes do Chamados de TI. Formato baseado em [Keep a Chan
 
 > Gerado em 22/12/2026 a partir das tags e dos commits (`feat`, `fix`, `refactor`, `perf`; `docs`, `chore` e `test` ficam de fora). A versão vive em `frontend/package.json` e nas tags `vX.Y.Z`. Daqui em diante, atualizar a cada versão.
 
+## [1.59.0] - 2026-12-29
+
+### Adicionado
+- quem usa a máquina passa a ser escolhido da lista de pessoas do Controle de Acessos, até 5 por máquina; nome, setor e unidade vêm da ficha e acompanham as mudanças dela
+- ficha da pessoa com unidade ou município e todas as contas dela; contas separadas em principal, adicional (com titular) e institucional (sem dono)
+- "Passar conta" transfere o e-mail da função, com Titan e OMIE, para outra pessoa e encerra a sessão antiga no Chamados
+- atalhos da ficha da pessoa para a máquina e da máquina para a pessoa
+
+### Alterado
+- cargo e setor viram listas fechadas; setor "Suprimentos" passa a se chamar "Compras" e entra o setor "TI"
+- grau hierárquico e ambiente (interno/externo) saem das telas: valem cargo e unidade
+- o CSV do Titan não altera mais cargo, setor e ambiente
+- o e-mail de quem usa a máquina só aparece para admin
+
 ## [1.58.0] - 2026-12-29
 
 ### Adicionado
