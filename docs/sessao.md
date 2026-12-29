@@ -5,11 +5,14 @@
 
 ## Estado agora
 
-- Versão **1.58.0** (29/12/2026, aba Controle de Acessos) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, alinhada com `origin/main`. Deploys e E2E do GitHub verdes.
-- `npm test`: 468 passam. E2E completo: 498 passam, 66 pulados. E2E local completo roda em ~8 min; a única falha era um seletor ambíguo do próprio teste da tela inicial, corrigido.
+- Versão **1.59.0** (29/12/2026, máquinas ligadas às fichas de pessoa) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, alinhada com `origin/main`. Deploys e E2E do GitHub verdes.
+- `npm test`: 473 passam. E2E completo: 502 passam, 66 pulados. E2E local completo roda em ~8 min; a única falha era um seletor ambíguo do próprio teste da tela inicial, corrigido.
 - Nada sem commit neste repositório. Fora dele (raiz `Desenvolvimento/`, não é repositório): documento de infraestrutura para o gestor em `docs/infraestrutura/documentos/`.
 
 ## Feito nesta sessão
+
+- 29/12: **v1.59.0**, Inventário e Controle de Acessos com a mesma ficha de pessoa: seletor de quem usa, unidade, titular, contas institucionais, "Passar conta", listas fechadas de cargo e setor, atalhos entre as abas. 53 AnyDesk corrigidos em produção.
+- 29/12: **prévia da reorganização dos dados pronta, NÃO gravada** (109 fichas, 56 máquinas): `privado/acessos/previa-reorganizacao.csv`; script `privado/acessos/scripts/reorganizar.mjs` (`--gravar` só com o ok do usuário; faz backup antes).
 
 - 29/12: **Inventário ampliado e publicado (v1.57.0)**: campos da planilha da TI, histórico por equipamento, tabela, filtros, CSV, AnyDesk e menu em grupos. Revisado por `revisor` e `ux-revisor`.
 - 29/12: planilha de controle baixada para `privado/inventario/` (raiz) e prévia da importação gerada por `scripts/importar.mjs` (sem `--gravar` só gera a prévia). **Importação feita em 29/12:** 58 itens gravados, total de 64 em produção (6 impressoras que já existiam, intactas), conferidos campo a campo. Backup em `privado/backups-chamados/`; ids gravados em `privado/inventario/`.
@@ -28,7 +31,7 @@
 ## Pendências
 
 1. 🔴 **Telefones de WhatsApp** dos atendentes em `frontend/src/lib/constants.ts` (mapa por ID e número padrão), usados em `ticket-helpers.ts` (`waNumberForTask`) e `solicitante-setup.tsx` ("esqueci a senha", antes da sessão). Plano: tabela `operador_contato`, `POST /admin/operadores` aceitar o número, `/api/my-tasks` devolver, rota pública `GET /api/contato-ti` (com `X-App-Secret`) para o login, front com mapa mutável. Semear os números no D1 por `curl`, sem gravar no repositório. Versão `fix:` 1.56.4, CHANGELOG, revisor, E2E. O front antigo da raiz (`js/`, `index.html`) fica para a fase 4. Quem age: Claude, com o ok do usuário.
-2. 🟡 **Inventário, conferir na tela:** o usuário ainda precisa dizer se as 9 impressoras locadas da planilha existem (ficaram de fora), a série do servidor, o tipo de 1 item que entrou como "Outro" e os 2 responsáveis sem e-mail. Próximo: aba **Controle de Acessos** (tabela `colaboradores`), com plano próprio antes de codar.
+2. 🟡 **Inventário, conferir na tela:** o usuário ainda precisa dizer se as 9 impressoras locadas da planilha existem (ficaram de fora), a série do servidor, o tipo de 1 item que entrou como "Outro" e os 2 responsáveis sem e-mail. Também: busca digitável no seletor de pessoas (sugestão do `ux-revisor`) e, mais tarde, juntar Usuários à ficha (mexe no login).
 3. 🟡 **Redesign mobile:** etapa 1 (etiquetas de situação com contagem, cartão com ação larga; `fila-atendimento.tsx`, `gestao-view.tsx`, `AdminApp.tsx`, `filters-bar.tsx`), etapa 2 (barra inferior e tela de detalhe). Ícone do app instalado trocado pelo emblema. Do revisor: "Limpar" só dentro do painel de filtros no celular; `aria-controls` aponta para id inexistente. Verificar com Playwright em viewport de celular, lint, build, E2E e `ux-revisor`. Versão `feat:` (MINOR).
 4. 🟡 Entregar o PDF ao gestor (decisão do usuário) e ajustar a frase dos telefones se a pendência 1 sair antes.
 5. 🟡 Agente de toners permanente e IP fixo nas impressoras.
