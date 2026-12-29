@@ -126,6 +126,8 @@ function semearInventario(db) {
   const imp2 = equip('F 0002', 'impressora', 'Brother', 'DCP-L2540DW', 'patrimonio', null, 1, 'Recepção', 'ativo', '192.168.0.11')
   const imp3 = equip('F 0003', 'impressora', 'Epson', 'L3250', 'patrimonio', null, 3, 'Financeiro', 'manutencao', '192.168.0.12')
   equip('F 0010', 'monitor', 'BPC', 'LED 20WV', 'locado', 'Locadora Exemplo', 0, 'Mesa da diretoria', 'ativo')
+  const nb = equip('I 0100', 'notebook', 'Positivo', 'Vision I15M', 'patrimonio', null, 2, null, 'ativo')
+  db.prepare("UPDATE equipamentos SET identificacao = 'EXEMPLO-01', responsavel = 'Pessoa Exemplo', responsavel_email = 'pessoa@exemplo.com', anydesk = '123456789', configuracao = 'i3 / 8GB / 256GB', so = 'Windows 11 Pro', office = '2021', municipio = 'Fortaleza', ambiente = 'externo', padronizado = 0 WHERE id = ?").run(nb)
   equip('F 0020', 'computador', 'Dell', 'OptiPlex 3080', 'patrimonio', null, 2, 'RH', 'reserva')
   const toner = (equipId, codigo, cor, capacidade, ciclo, recargasHa) => {
     const id = crypto.randomUUID()

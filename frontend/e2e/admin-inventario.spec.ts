@@ -6,7 +6,16 @@ const equipamentos = () => [
   { id: "e1", tombamento: "F 0001", tipo: "impressora", marca: "Brother", modelo: "HL-1222", numero_serie: "SN-1", origem: "locado", fornecedor: "Locadora X", setor: 1, local: "Sala 3", status: "ativo", observacao: null, chamadosTotal: 3, chamadosAbertos: 1, chamados30d: 3 },
   { id: "e2", tombamento: "F 0002", tipo: "monitor", marca: "BPC", modelo: "20WV", numero_serie: null, origem: "patrimonio", fornecedor: null, setor: 0, local: "Recepção", status: "manutencao", observacao: null, chamadosTotal: 0, chamadosAbertos: 0 },
   { id: "e3", tombamento: null, tipo: "computador", marca: "Dell", modelo: null, numero_serie: null, origem: "patrimonio", fornecedor: null, setor: null, local: null, status: "reserva", observacao: null, chamadosTotal: 1, chamadosAbertos: 0 },
+  { id: "e4", tombamento: "I 0100", tipo: "notebook", marca: "Positivo", modelo: "Vision", numero_serie: null, origem: "patrimonio", fornecedor: null, setor: 2, local: null, status: "ativo", observacao: null, chamadosTotal: 0, chamadosAbertos: 0, identificacao: "EXEMPLO-01", responsavel: "Pessoa Exemplo", responsavel_email: "pessoa@exemplo.com", anydesk: "123456789", municipio: "Fortaleza", ambiente: "externo", padronizado: 0 },
 ]
+
+// Linha da tabela (computador) ou cartão (celular).
+const item = (page: import("@playwright/test").Page, texto: RegExp) => page.locator("tbody tr, main li").filter({ hasText: texto })
+// No celular os filtros ficam recolhidos atrás de um botão.
+async function abrirFiltros(page: import("@playwright/test").Page) {
+  const botao = page.getByRole("button", { name: /^Filtros/ })
+  if (await botao.isVisible()) await botao.click()
+}
 
 async function abrir(page: import("@playwright/test").Page, lista = equipamentos()) {
   await mockAdminRoutes(page, { equipamentos: lista })
@@ -17,24 +26,25 @@ async function abrir(page: import("@playwright/test").Page, lista = equipamentos
 test.describe("Inventário", () => {
   test("lista os equipamentos com situação, origem e chamados", async ({ page }) => {
     await abrir(page)
-    await expect(page.getByText("3 equipamentos")).toBeVisible()
-    const card = page.getByRole("button", { name: /F 0001/ })
+    await expect(page.getByText("4 equipamentos")).toBeVisible()
+    const card = item(page, /F 0001/)
     await expect(card).toContainText("Brother · HL-1222")
     await expect(card).toContainText("Locado · Locadora X")
     await expect(card).toContainText("1 chamado aberto · 3 no total")
-    await expect(page.getByRole("button", { name: /F 0002/ })).toContainText("Em manutenção")
-    await expect(page.getByRole("button", { name: /sem etiqueta/ })).toContainText("1 chamado no histórico")
+    await expect(item(page, /F 0002/)).toContainText("Em manutenção")
+    await expect(item(page, /sem etiqueta/)).toContainText("1 chamado no histórico")
   })
 
   test("busca ignora acento e os filtros combinam; 'só com chamado aberto' esconde o resto", async ({ page }) => {
     await abrir(page)
     await page.getByPlaceholder(/Buscar por tombamento/).fill("recepcao")
-    await expect(page.getByText("1 de 3 equipamentos")).toBeVisible()
-    await expect(page.getByRole("button", { name: /F 0002/ })).toBeVisible()
+    await expect(page.getByText("1 de 4 equipamentos")).toBeVisible()
+    await expect(item(page, /F 0002/)).toBeVisible()
     await page.getByPlaceholder(/Buscar por tombamento/).fill("")
-    await page.getByLabel("Só com chamado aberto").check()
-    await expect(page.getByText("1 de 3 equipamentos")).toBeVisible()
-    await expect(page.getByRole("button", { name: /F 0001/ })).toBeVisible()
+    await abrirFiltros(page)
+    await page.getByLabel("Com chamado aberto").check()
+    await expect(page.getByText("1 de 4 equipamentos")).toBeVisible()
+    await expect(item(page, /F 0001/)).toBeVisible()
     await page.getByPlaceholder(/Buscar por tombamento/).fill("zzzz")
     await expect(page.getByText("Nenhum equipamento com esses filtros.")).toBeVisible()
   })
@@ -92,15 +102,105 @@ test.describe("Inventário", () => {
     page.once("dialog", (d) => d.accept())
     await dialogo.getByRole("button", { name: "Remover da lista" }).click()
     await expect(dialogo).toHaveCount(0)
-    expect(enviado).toMatchObject({ ativo: false })
+    expect(enviado).toEqual({ ativo: false })
   })
 
   test("equipamento com 3 chamados em 30 dias aparece como reincidente e o filtro esconde os outros", async ({ page }) => {
     await abrir(page)
-    await expect(page.getByRole("button", { name: /F 0001/ })).toContainText("Reincidente: 3 chamados nos últimos 30 dias")
-    await expect(page.getByRole("button", { name: /F 0002/ })).not.toContainText("Reincidente")
+    await expect(item(page, /F 0001/)).toContainText("Reincidente: 3 chamados nos últimos 30 dias")
+    await expect(item(page, /F 0002/)).not.toContainText("Reincidente")
+    await abrirFiltros(page)
     await page.getByLabel(/Só reincidentes/).check()
-    await expect(page.getByText("1 de 3 equipamentos")).toBeVisible()
-    await expect(page.getByRole("button", { name: /F 0002/ })).toHaveCount(0)
+    await expect(page.getByText("1 de 4 equipamentos")).toBeVisible()
+    await expect(item(page, /F 0002/)).toHaveCount(0)
+  })
+
+  test("acha pelo responsável, filtra por tipo e município e oferece o AnyDesk", async ({ page }) => {
+    await abrir(page)
+    await page.getByPlaceholder(/Buscar por tombamento/).fill("pessoa exemplo")
+    await expect(page.getByText("1 de 4 equipamentos")).toBeVisible()
+    await page.getByPlaceholder(/Buscar por tombamento/).fill("")
+    await page.getByRole("button", { name: /^Impressora 1$/ }).click()
+    await expect(page.getByText("1 de 4 equipamentos")).toBeVisible()
+    await page.getByRole("button", { name: /^Todos 4$/ }).click()
+    await page.getByRole("button", { name: /^Não padronizados 1$/ }).click()
+    await expect(item(page, /EXEMPLO-01/)).toBeVisible()
+    await expect(item(page, /F 0001/)).toHaveCount(0)
+    await page.getByRole("button", { name: /I 0100/ }).click()
+    await expect(page.getByRole("dialog").getByRole("link", { name: /Conectar pelo AnyDesk/ })).toHaveAttribute("href", "anydesk:123456789")
+  })
+
+  test("campos de computador só aparecem para computador; o que foi digitado vai no envio", async ({ page }) => {
+    await abrir(page)
+    let enviado: Record<string, unknown> | null = null
+    await page.route(/\/admin\/equipamentos$/, (route) => {
+      if (route.request().method() !== "POST") return route.fallback()
+      enviado = route.request().postDataJSON()
+      return route.fulfill({ status: 201, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ id: "novo" }) })
+    })
+    await page.getByRole("button", { name: "Novo equipamento" }).click()
+    const dialogo = page.getByRole("dialog")
+    await expect(dialogo.getByLabel("Número do AnyDesk")).toHaveCount(0)
+    await dialogo.getByLabel("Tipo").click()
+    await page.getByRole("option", { name: "Notebook" }).click()
+    await dialogo.getByLabel("Número do AnyDesk").fill("987 654 321")
+    await dialogo.getByLabel("Responsável", { exact: true }).fill("Pessoa Nova")
+    await dialogo.getByLabel("Data do inventário").fill("2026-12-29")
+    await dialogo.getByRole("button", { name: "Salvar" }).click()
+    await expect(dialogo).toHaveCount(0)
+    expect(enviado).toMatchObject({ tipo: "notebook", anydesk: "987 654 321", responsavel: "Pessoa Nova", padronizado: null, ambiente: null, inventariado_em: new Date("2026-12-29T12:00:00").getTime() })
+  })
+
+  test("filtro que ficou sem resultado se limpa por um botão, e 'Todos' só fica marcado sem filtro", async ({ page }) => {
+    await abrir(page)
+    await page.getByRole("button", { name: /^Não padronizados 1$/ }).click()
+    await expect(page.getByRole("button", { name: /^Todos 4$/ })).toHaveAttribute("aria-pressed", "false")
+    await page.getByPlaceholder(/Buscar por tombamento/).fill("zzzz")
+    await page.getByRole("button", { name: "Limpar filtros" }).click()
+    await expect(page.getByText("4 equipamentos", { exact: true })).toBeVisible()
+  })
+
+  test("fechar com alteração não salva pede confirmação; responsável sem e-mail avisa", async ({ page }) => {
+    await abrir(page)
+    await page.getByRole("button", { name: /F 0002/ }).click()
+    const dialogo = page.getByRole("dialog")
+    await dialogo.getByLabel("Responsável", { exact: true }).fill("Alguém")
+    await expect(dialogo.getByRole("status")).toContainText("Sem o e-mail, ninguém vê")
+    page.once("dialog", (d) => d.dismiss())
+    await dialogo.getByRole("button", { name: "Cancelar" }).click()
+    await expect(dialogo).toBeVisible()
+    page.once("dialog", (d) => d.accept())
+    await dialogo.getByRole("button", { name: "Cancelar" }).click()
+    await expect(dialogo).toHaveCount(0)
+  })
+
+  test("histórico mostra as mudanças em português e os chamados ligados", async ({ page }) => {
+    await mockAdminRoutes(page, {
+      equipamentos: equipamentos(),
+      equipamentoEventos: {
+        eventos: [{ id: "v1", campo: "status", de_valor: "ativo", para_valor: "manutencao", autor: "Operador B", created_at: 1767225600000 }],
+        chamados: [{ id: "c1", numero: 42, name: "Impressora não puxa papel", status: "encerrado", date_created: 1767225600000 }],
+      },
+    })
+    await gotoAdminLoggedIn(page)
+    await abrirSecaoAdmin(page, "Inventário")
+    await page.getByRole("button", { name: /F 0001/ }).click()
+    await page.getByRole("tab", { name: "Histórico" }).click()
+    const dialogo = page.getByRole("dialog")
+    await expect(dialogo).toContainText("Situação: de Ativo para Em manutenção")
+    await expect(dialogo).toContainText("Operador B")
+    await expect(dialogo).toContainText("#0042")
+    await expect(dialogo).toContainText("Mais 2 no total")
+  })
+
+  test("exporta em CSV o que está na tela, sem deixar texto virar fórmula", async ({ page }) => {
+    const lista = equipamentos()
+    lista[0].local = "=1+1"
+    await abrir(page, lista)
+    await page.getByRole("button", { name: /^Impressora 1$/ }).click()
+    const [baixado] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Exportar CSV" }).click()])
+    const texto = (await import("node:fs")).readFileSync(await baixado.path(), "utf8")
+    expect(texto.trim().split("\r\n")).toHaveLength(2)
+    expect(texto).toContain('"\'=1+1"')
   })
 })

@@ -43,7 +43,7 @@ const SECAO_META: Record<Secao, { titulo: string; subtitulo: string }> = {
   },
   inventario: {
     titulo: "Inventário",
-    subtitulo: "Equipamentos da TI e onde cada um está.",
+    subtitulo: "Equipamentos da TI, quem usa e onde cada um está.",
   },
   toners: {
     titulo: "Toners",

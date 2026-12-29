@@ -4,6 +4,18 @@ Todas as mudanças relevantes do Chamados de TI. Formato baseado em [Keep a Chan
 
 > Gerado em 22/12/2026 a partir das tags e dos commits (`feat`, `fix`, `refactor`, `perf`; `docs`, `chore` e `test` ficam de fora). A versão vive em `frontend/package.json` e nas tags `vX.Y.Z`. Daqui em diante, atualizar a cada versão.
 
+## [1.57.0] - 2026-12-29
+
+### Adicionado
+- Inventário passa a ser o controle de equipamentos da TI: responsável, identificação da máquina, configuração, Windows, Office, município, ambiente, padronização, data do inventário e número do AnyDesk com botão Conectar
+- tipos servidor, nobreak e scanner
+- histórico de cada equipamento (situação, setor, local e responsável, com autor) e chamados ligados
+- lista em tabela no computador, contagem por tipo, filtros por setor, município e ambiente, e exportação em CSV
+- menu lateral em grupos: Atendimento, Equipamentos e Pessoas
+
+### Alterado
+- equipamento de uso pessoal só aparece no "Novo chamado" para a própria pessoa; ele acompanha a troca de nome ou e-mail do cadastro
+
 ## [1.56.3] - 2026-12-23
 
 ### Corrigido

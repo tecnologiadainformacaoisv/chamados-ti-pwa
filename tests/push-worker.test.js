@@ -2850,6 +2850,93 @@ async function test(name, fn) {
     assert.deepStrictEqual(equipamentos.map(x => x.tombamento), ['F 1']);
     assert.ok(!('numero_serie' in equipamentos[0]), 'não expõe nº de série ao solicitante');
   });
+  await test('equipamentos: campos da planilha são gravados, validados e limpos', async () => {
+    const env = eqEnv();
+    const dados = { tipo: 'notebook', identificacao: 'EXEMPLO-01', responsavel: 'Pessoa Exemplo', responsavel_email: 'Pessoa@Exemplo.com', anydesk: '123 456 789', hostname: 'PC-01', configuracao: 'i3 / 8GB / 256GB', so: 'Win 11 Pro', office: '2021', municipio: 'Fortaleza', ambiente: 'externo', padronizado: true, inventariado_em: 1767225600000 };
+    const { id } = await (await eqPost(env, '/admin/equipamentos', dados)).json();
+    let e = (await (await eqGet(env, '/admin/equipamentos')).json()).equipamentos[0];
+    assert.strictEqual(e.anydesk, '123456789');
+    assert.strictEqual(e.responsavel_email, 'pessoa@exemplo.com');
+    assert.strictEqual(e.padronizado, 1);
+    assert.strictEqual(e.ambiente, 'externo');
+    assert.strictEqual(e.inventariado_em, 1767225600000);
+    for (const corpo of [{ anydesk: 'javascript:1' }, { anydesk: '12' }, { responsavel_email: 'sem-arroba' }, { ambiente: 'lua' }, { padronizado: 'sim' }, { inventariado_em: '2026' }]) {
+      assert.strictEqual((await eqPost(env, `/admin/equipamentos/${id}`, corpo)).status, 400, JSON.stringify(corpo));
+    }
+    await eqPost(env, `/admin/equipamentos/${id}`, { anydesk: null, padronizado: null, ambiente: null });
+    e = (await (await eqGet(env, '/admin/equipamentos')).json()).equipamentos[0];
+    assert.deepStrictEqual([e.anydesk, e.padronizado, e.ambiente], [null, null, null]);
+    for (const tipo of ['servidor', 'nobreak', 'scanner']) assert.strictEqual((await eqPost(env, '/admin/equipamentos', { tipo })).status, 201);
+  });
+  await test('equipamentos: histórico guarda só o que mudou, com o autor da chave usada', async () => {
+    const env = { ...eqEnv(), OPERADOR_SECRETS: JSON.stringify({ 170628721: 'chave-operador-teste' }) };
+    await eqPost(env, '/admin/operadores', { id: 170628721, nome: 'Operador Teste' });
+    const { id } = await (await eqPost(env, '/admin/equipamentos', { tipo: 'notebook', local: 'Sala 1', setor: 0 })).json();
+    const op = { 'X-Admin-Secret': 'chave-operador-teste' };
+    assert.strictEqual((await eqPost(env, `/admin/equipamentos/${id}`, { status: 'manutencao', local: 'Sala 1', setor: 2, marca: 'X' }, op)).status, 200);
+    assert.strictEqual((await eqGet(env, `/admin/equipamentos/${id}/eventos`, {})).status, 403);
+    const { eventos, chamados } = await (await eqGet(env, `/admin/equipamentos/${id}/eventos`, op)).json();
+    assert.deepStrictEqual(eventos.map(x => x.campo).sort(), ['cadastro', 'setor', 'status']);
+    const st = eventos.find(x => x.campo === 'status');
+    assert.deepStrictEqual([st.de_valor, st.para_valor, st.autor], ['ativo', 'manutencao', 'Operador Teste']);
+    assert.deepStrictEqual(chamados, []);
+  });
+  await test('equipamentos: item de uso pessoal só aparece e só vincula para a própria pessoa', async () => {
+    const env = eqEnv();
+    const cria = async (extra) => (await (await eqPost(env, '/admin/equipamentos', { tipo: 'notebook', ...extra })).json()).id;
+    const entra = async (nome, ip) => {
+      await d1CreateSolicitante(env, nome, emailFor(nome));
+      const reg = await worker.fetch(req('POST', '/auth/register', { headers: { ...SECRET_HEADERS, 'CF-Connecting-IP': ip }, body: JSON.stringify({ email: emailFor(nome), nome, password: 'senhaboa123' }) }), env);
+      return comSessao((await reg.json()).token);
+    };
+    const dona = await entra('Pessoa Dona', '10.7.7.1');
+    const outra = await entra('Pessoa Outra', '10.7.7.2');
+    const comum = await cria({ tombamento: 'I 0001' });
+    const pessoal = await cria({ tombamento: 'I 0002', responsavel: 'Pessoa Dona', responsavel_email: emailFor('Pessoa Dona').toUpperCase(), anydesk: '123456789' });
+    const semEmail = await cria({ tombamento: 'I 0003', responsavel: 'Alguém' });
+    const ids = async (h) => (await (await worker.fetch(req('GET', '/api/equipamentos', { headers: h }), env)).json()).equipamentos;
+    const daDona = await ids(dona);
+    assert.deepStrictEqual(daDona.map(x => x.id).sort(), [comum, pessoal].sort());
+    for (const campo of ['anydesk', 'responsavel', 'responsavel_email', 'numero_serie']) assert.ok(!(campo in daDona[0]), campo);
+    assert.deepStrictEqual((await ids(outra)).map(x => x.id), [comum]);
+    const abre = (h, equipamento_id) => worker.fetch(req('POST', '/api/tasks', { headers: h, body: JSON.stringify({ name: 'Nb', custom_fields: tipoOk, equipamento_id }) }), env);
+    assert.strictEqual((await abre(outra, pessoal)).status, 400);
+    assert.strictEqual((await abre(outra, semEmail)).status, 400);
+    assert.strictEqual((await abre(dona, pessoal)).status, 200);
+  });
+  await test('equipamentos: acompanham a pessoa ao trocar e-mail ou nome, e perdem o responsável se ela é excluída', async () => {
+    const env = eqEnv();
+    const lista = async () => (await (await eqGet(env, '/admin/equipamentos')).json()).equipamentos[0];
+    await d1CreateSolicitante(env, 'Pessoa Muda', emailFor('Pessoa Muda'));
+    const { id } = await (await eqPost(env, '/admin/equipamentos', { tipo: 'notebook' })).json();
+    await eqPost(env, `/admin/equipamentos/${id}`, { responsavel: 'Pessoa Muda', responsavel_email: emailFor('Pessoa Muda') });
+    const nome = encodeURIComponent('Pessoa Muda');
+    assert.strictEqual((await eqPost(env, `/admin/solicitantes/${nome}/email`, { email: 'novo.email@institutosaovicente.com.br' })).status, 200);
+    assert.strictEqual((await lista()).responsavel_email, 'novo.email@institutosaovicente.com.br');
+    assert.strictEqual((await eqPost(env, `/admin/solicitantes/${nome}/renomear`, { novoNome: 'Pessoa Mudou' })).status, 200);
+    assert.strictEqual((await lista()).responsavel, 'Pessoa Mudou');
+    await eqPost(env, `/admin/equipamentos/${id}`, { responsavel: 'Outra' });
+    await eqPost(env, `/admin/equipamentos/${id}`, { responsavel: 'Pessoa Mudou' });
+    assert.strictEqual((await eqPost(env, `/admin/solicitantes/${encodeURIComponent('Pessoa Mudou')}/excluir`, {})).status, 200);
+    const e = await lista();
+    assert.deepStrictEqual([e.id, e.responsavel, e.responsavel_email], [id, null, null]);
+    const { eventos } = await (await eqGet(env, `/admin/equipamentos/${id}/eventos`)).json();
+    assert.ok(eventos.some(x => x.campo === 'responsavel_email'), 'troca de e-mail fica registrada');
+    assert.ok(!JSON.stringify(eventos).includes('Pessoa Mudou'), 'o nome sai do histórico');
+  });
+  await test('equipamentos: no histórico cada atendente só vê os próprios chamados; tombo repetido não deixa evento solto', async () => {
+    const env = { ...eqEnv(), OPERADOR_SECRETS: JSON.stringify({ 170628721: 'chave-operador-teste' }) };
+    const { id } = await (await eqPost(env, '/admin/equipamentos', { tipo: 'monitor', tombamento: 'I 0009' })).json();
+    const c = await d1CreateChamado(env, { name: 'Do operador', priority: 3, tipo: 0, setor: 0, solicitante: 'X', equipamento_id: id });
+    await env.CHAMADOS_DB.prepare('DELETE FROM chamado_assignees WHERE chamado_id = ?').bind(c.id).run();
+    await env.CHAMADOS_DB.prepare('INSERT INTO chamado_assignees (chamado_id, assignee_id) VALUES (?, ?)').bind(c.id, 170628721).run();
+    const ver = async (h) => (await (await eqGet(env, `/admin/equipamentos/${id}/eventos`, h)).json()).chamados.map(x => x.name);
+    assert.deepStrictEqual(await ver({ 'X-Admin-Secret': 'chave-operador-teste' }), ['Do operador']);
+    assert.deepStrictEqual(await ver(ADM), []);
+    assert.strictEqual((await eqPost(env, '/admin/equipamentos', { tipo: 'monitor', tombamento: 'I 0009' })).status, 409);
+    const { n } = await env.CHAMADOS_DB.prepare('SELECT COUNT(*) AS n FROM equipamento_eventos').first();
+    assert.strictEqual(n, 1);
+  });
   await test('chamado com equipamento: vincula, conta no inventário e recusa equipamento inválido ou baixado', async () => {
     const env = eqEnv();
     const { id: eqId } = await (await eqPost(env, '/admin/equipamentos', { tipo: 'impressora', tombamento: 'F 10' })).json();
@@ -2888,6 +2975,20 @@ async function test(name, fn) {
     assert.strictEqual(r.status, 200);
     assert.strictEqual((await r.json()).equipamento_id, eqId);
     assert.strictEqual((await eqPost(env, '/admin/tasks', { name: 'X', solicitante: 'Pessoa Admin Eq', equipamento_id: 'fantasma' })).status, 400);
+  });
+  await test('inventário de antes da planilha: ganha as colunas novas no primeiro uso, sem perder o que tinha', async () => {
+    const raw = new DatabaseSync(':memory:');
+    raw.exec(fs.readFileSync(path.join(__dirname, '..', 'd1', 'schema.sql'), 'utf8'));
+    raw.exec(`DROP TABLE equipamento_eventos; DROP TABLE equipamentos;
+      CREATE TABLE equipamentos (id TEXT PRIMARY KEY, tombamento TEXT, tipo TEXT NOT NULL, marca TEXT, modelo TEXT, numero_serie TEXT,
+        origem TEXT NOT NULL DEFAULT 'patrimonio', fornecedor TEXT, setor INTEGER, local TEXT, ip TEXT, status TEXT NOT NULL DEFAULT 'ativo',
+        observacao TEXT, ativo INTEGER NOT NULL DEFAULT 1, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+      INSERT INTO equipamentos (id, tipo, marca, created_at, updated_at) VALUES ('velho', 'impressora', 'Marca', 1, 1);`);
+    const env = { ...hEnv, CHAMADOS_DB: makeD1FromSqlite(raw), SUBSCRIPTIONS: makeMockKV() };
+    const [e] = (await (await eqGet(env, '/admin/equipamentos')).json()).equipamentos;
+    assert.deepStrictEqual([e.id, e.marca, e.anydesk, e.responsavel], ['velho', 'Marca', null, null]);
+    assert.strictEqual((await eqPost(env, '/admin/equipamentos/velho', { responsavel: 'Alguém' })).status, 200);
+    assert.strictEqual((await (await eqGet(env, '/admin/equipamentos/velho/eventos')).json()).eventos.length, 1);
   });
   await test('migração de equipamentos: cria tabela e coluna num banco antigo, exige admin e é idempotente', async () => {
     const raw = new DatabaseSync(':memory:');

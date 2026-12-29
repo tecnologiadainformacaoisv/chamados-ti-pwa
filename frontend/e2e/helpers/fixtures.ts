@@ -119,6 +119,7 @@ export async function mockAdminRoutes(
     eventos?: unknown[]
     anexos?: { id: string; name: string; size: number | null; content_type: string | null; url: string }[]
     equipamentos?: Record<string, unknown>[]
+    equipamentoEventos?: { eventos: unknown[]; chamados: unknown[] }
     toners?: Record<string, unknown>[]
     solicitacoes?: Record<string, unknown>[]
     avaliacaoResumo?: Record<string, unknown>
@@ -163,6 +164,7 @@ export async function mockAdminRoutes(
   await on(page, /\/admin\/solicitantes\/[^/]+\/ativo/, "POST", (route) => fulfillJson(route, { ok: true }))
   await on(page, "**/admin/equipamentos", "GET", (route) => fulfillJson(route, { equipamentos: opts.equipamentos ?? [] }))
   await on(page, "**/admin/equipamentos", "POST", (route) => fulfillJson(route, { id: "eq-novo" }, 201))
+  await on(page, /\/admin\/equipamentos\/[^/]+\/eventos$/, "GET", (route) => fulfillJson(route, opts.equipamentoEventos ?? { eventos: [], chamados: [] }))
   await on(page, /\/admin\/equipamentos\/[^/]+$/, "POST", (route) => fulfillJson(route, { ok: true }))
   await on(page, /\/admin\/avaliacoes-mensais(\?.*)?$/, "GET", (route) =>
     fulfillJson(route, opts.avaliacaoResumo ?? {

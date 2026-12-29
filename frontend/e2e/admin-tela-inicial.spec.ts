@@ -60,7 +60,7 @@ test.describe("Tela inicial (celular)", () => {
 
   test("aparece uma vez por entrada: recarregar não mostra de novo", async ({ page }) => {
     await abrir(page)
-    await page.getByRole("button", { name: "Ver chamados" }).click()
+    await page.getByRole("button", { name: "Ver chamados", exact: true }).click()
     await expect(page.getByRole("region", { name: "Fila de atendimento" })).toBeVisible()
     await page.reload()
     await expect(page.getByRole("region", { name: "Fila de atendimento" })).toBeVisible()
@@ -85,7 +85,7 @@ test.describe("Tela inicial (celular)", () => {
 
   test("a lista começa limpa: sem linha do dia, filtros atrás de um botão", async ({ page }) => {
     await abrir(page)
-    await page.getByRole("button", { name: "Ver chamados" }).click()
+    await page.getByRole("button", { name: "Ver chamados", exact: true }).click()
     await expect(page.locator("#busca-chamados")).toBeVisible()
     await expect(page.getByText("Linha do dia")).toHaveCount(0)
     await expect(page.getByRole("combobox")).toHaveCount(0)
@@ -104,7 +104,7 @@ test.describe("Tela inicial (celular)", () => {
   test("sem nada esperando, diz que está tudo em dia", async ({ page }) => {
     await abrir(page, [makeTask({ id: "f", name: "Fechado", status: { status: "encerrado" }, date_closed: Date.now() - MIN })])
     await expect(page.getByText("Tudo em dia")).toBeVisible()
-    await expect(page.getByRole("button", { name: "Ver chamados" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Ver chamados", exact: true })).toBeVisible()
   })
 })
 

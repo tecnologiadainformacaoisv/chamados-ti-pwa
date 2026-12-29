@@ -176,7 +176,7 @@ CREATE TABLE IF NOT EXISTS presenca_abas (
 CREATE TABLE IF NOT EXISTS equipamentos (
   id           TEXT PRIMARY KEY,                 -- crypto.randomUUID()
   tombamento   TEXT,                             -- etiqueta (ex.: "F 0123"); único quando preenchido
-  tipo         TEXT NOT NULL,                    -- impressora | computador | monitor | notebook | rede | outro
+  tipo         TEXT NOT NULL,                    -- impressora | computador | monitor | notebook | servidor | rede | nobreak | scanner | outro
   marca        TEXT,
   modelo       TEXT,
   numero_serie TEXT,
@@ -189,8 +189,32 @@ CREATE TABLE IF NOT EXISTS equipamentos (
   observacao   TEXT,
   ativo        INTEGER NOT NULL DEFAULT 1,
   created_at   INTEGER NOT NULL,
-  updated_at   INTEGER NOT NULL
+  updated_at   INTEGER NOT NULL,
+  -- 2026-12-29: campos da planilha de controle da TI (o Worker acrescenta sozinho em banco antigo).
+  identificacao     TEXT,                        -- nome que a TI dá à máquina
+  responsavel       TEXT,                        -- quem usa; preenchido = equipamento de uso pessoal
+  responsavel_email TEXT,                        -- minúsculas; só essa pessoa vê o item ao abrir chamado
+  anydesk           TEXT,                        -- só dígitos; nunca sai em /api/equipamentos
+  hostname          TEXT,
+  configuracao      TEXT,                        -- processador / memória / disco
+  so                TEXT,
+  office            TEXT,
+  municipio         TEXT,
+  ambiente          TEXT,                        -- interno | externo
+  padronizado       INTEGER,                     -- 1 | 0 | NULL (não informado)
+  inventariado_em   INTEGER                      -- epoch ms
 );
+-- Histórico de mudanças do equipamento (situação, setor, local, responsável, cadastro e remoção).
+CREATE TABLE IF NOT EXISTS equipamento_eventos (
+  id             TEXT PRIMARY KEY,
+  equipamento_id TEXT NOT NULL,
+  campo          TEXT NOT NULL,                  -- cadastro | status | setor | local | responsavel | ativo
+  de_valor       TEXT,
+  para_valor     TEXT,
+  autor          TEXT,
+  created_at     INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_equipamento_eventos ON equipamento_eventos (equipamento_id, created_at);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_equipamentos_tombamento ON equipamentos (tombamento) WHERE tombamento IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_equipamentos_tipo   ON equipamentos (tipo);
 CREATE INDEX IF NOT EXISTS idx_chamados_equipamento ON chamados (equipamento_id);

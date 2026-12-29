@@ -41,7 +41,9 @@ export function NovoChamadoForm({ onCreated }: { onCreated: (task: Task, slaLabe
   // Equipamento é opcional e só aparece se a TI já cadastrou algum no Inventário; se a lista
   // falhar ou vier vazia o campo some e o formulário funciona como sempre.
   const equipamentosQuery = useQuery({
-    queryKey: ["equipamentos-solicitante"],
+    // Por pessoa: a lista traz o equipamento de uso pessoal, e num computador compartilhado o cache
+    // sobrevive à saída de um usuário.
+    queryKey: ["equipamentos-solicitante", userName],
     queryFn: () => fetchEquipamentosSolicitante(sessionToken),
     enabled: !!sessionToken,
     retry: false,

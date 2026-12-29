@@ -308,6 +308,8 @@ async function routeRequest(request, env, ctx) {
       if (pathname === '/admin/solicitantes') return handleAdminListSolicitantes(request, env);
       if (pathname === '/admin/presenca')    return handleAdminPresenca(request, env);
       if (pathname === '/admin/equipamentos') return handleAdminListEquipamentos(request, env);
+      const equipEventosMatch = pathname.match(/^\/admin\/equipamentos\/([^/]+)\/eventos$/);
+      if (equipEventosMatch) return handleAdminEquipamentoEventos(request, env, equipEventosMatch[1]);
       if (pathname === '/admin/toners')      return handleAdminListToners(request, env);
       if (pathname === '/api/equipamentos')  return handleListEquipamentosSolicitante(request, env);
       const eventosGetMatch = pathname.match(/^\/admin\/tasks\/([^/]+)\/eventos$/);
@@ -752,7 +754,9 @@ async function handleRegister(request, env, ctx) {
     try {
       await garantirEsquemaSolicitacoes(env);
       await garantirEsquemaAvaliacao(env);
+      await garantirEsquemaInventario(env);
       await env.CHAMADOS_DB.batch([
+        stmtInventarioSeguePessoa(env, name, { nome: nomeDigitado }),
         ...moverAvaliacoes(env, name, nomeDigitado),
         env.CHAMADOS_DB.prepare('UPDATE solicitantes SET name = ? WHERE name = ?').bind(nomeDigitado, name),
         env.CHAMADOS_DB.prepare('UPDATE chamados SET solicitante = ? WHERE solicitante = ?').bind(nomeDigitado, name),
@@ -2709,8 +2713,11 @@ async function d1SetSolicitanteAtivo(env, name, ativo) {
 // solicitante — quem chama trata isso (ver handleAdminSetSolicitanteEmail/
 // handleAdminBulkSetSolicitanteEmails).
 async function d1SetSolicitanteEmail(env, name, email) {
-  const result = await env.CHAMADOS_DB.prepare('UPDATE solicitantes SET email = ? WHERE name = ?')
-    .bind(email, name).run();
+  await garantirEsquemaInventario(env);
+  const [, result] = await env.CHAMADOS_DB.batch([
+    stmtInventarioSeguePessoa(env, name, { email }),
+    env.CHAMADOS_DB.prepare('UPDATE solicitantes SET email = ? WHERE name = ?').bind(email, name),
+  ]);
   return { updated: (result.meta?.changes ?? 0) > 0 };
 }
 
@@ -2957,7 +2964,15 @@ async function handleAdminExcluirSolicitante(request, env, name) {
   ]);
   await garantirEsquemaAvaliacao(env);
   await env.CHAMADOS_DB.prepare('DELETE FROM avaliacoes_mensais WHERE solicitante = ?').bind(nome).run();
-  await env.CHAMADOS_DB.prepare('DELETE FROM solicitantes WHERE name = ?').bind(nome).run();
+  // O equipamento dela fica no inventário, sem responsável; nome e e-mail saem também do histórico.
+  await garantirEsquemaInventario(env);
+  const emailDela = '(SELECT LOWER(TRIM(email)) FROM solicitantes WHERE name = ?1)';
+  await env.CHAMADOS_DB.batch([
+    env.CHAMADOS_DB.prepare(`UPDATE equipamento_eventos SET de_valor = CASE WHEN de_valor IN (?1, ${emailDela}) THEN 'pessoa excluída' ELSE de_valor END,
+      para_valor = CASE WHEN para_valor IN (?1, ${emailDela}) THEN 'pessoa excluída' ELSE para_valor END WHERE campo IN ('responsavel', 'responsavel_email')`).bind(nome),
+    env.CHAMADOS_DB.prepare(`UPDATE equipamentos SET responsavel = NULL, responsavel_email = NULL WHERE responsavel_email = ${emailDela}`).bind(nome),
+    env.CHAMADOS_DB.prepare('DELETE FROM solicitantes WHERE name = ?').bind(nome),
+  ]);
   await env.SUBSCRIPTIONS.delete(`auth_${nome}`);
   await env.SUBSCRIPTIONS.delete(`usub_${nome}`);
   await revokeSessions(env, nome);
@@ -2988,7 +3003,9 @@ async function handleAdminRenomearSolicitante(request, env, name) {
   if (ocupado) return jsonRes({ error: 'já existe um solicitante com o novo nome' }, 409);
 
   await garantirEsquemaAvaliacao(env);
+  await garantirEsquemaInventario(env);
   const stmts = [
+    stmtInventarioSeguePessoa(env, antigo, { nome: novo, email: email ?? null }),
     ...moverAvaliacoes(env, antigo, novo),
     email !== undefined
       ? env.CHAMADOS_DB.prepare('UPDATE solicitantes SET name = ?, email = ? WHERE name = ?').bind(novo, email, antigo)
@@ -3349,13 +3366,54 @@ async function handleAdminMigrateSchemaChamadosNumero(request, env) {
 //   GET  /admin/equipamentos          lista (ADMIN_SECRET), com nº de chamados por equipamento
 //   POST /admin/equipamentos          cria (ADMIN_SECRET)
 //   POST /admin/equipamentos/:id      edita; `ativo:false` tira da lista sem apagar histórico
+//   GET  /admin/equipamentos/:id/eventos   histórico de mudanças e chamados ligados (só os de quem pede)
 //   GET  /api/equipamentos            lista enxuta pro select do "Novo chamado" (sessão)
 //   POST /admin/migrate-schema-equipamentos   cria a tabela e a coluna chamados.equipamento_id
 // Equipamento no chamado é OPCIONAL: não trava a abertura enquanto o inventário está vazio.
 // =====================================================================
-const EQUIP_TIPOS   = ['impressora', 'computador', 'monitor', 'notebook', 'rede', 'outro'];
+const EQUIP_TIPOS   = ['impressora', 'computador', 'monitor', 'notebook', 'servidor', 'rede', 'nobreak', 'scanner', 'outro'];
 const EQUIP_ORIGENS = ['patrimonio', 'locado'];
 const EQUIP_STATUS  = ['ativo', 'manutencao', 'reserva', 'baixado'];
+const EQUIP_AMBIENTES = ['interno', 'externo'];
+
+// Colunas que vieram com a planilha de controle da TI (2026-12-29): [coluna, tipo SQL]. Todas opcionais.
+const EQUIP_COLUNAS_NOVAS = [
+  ['identificacao', 'TEXT'], ['responsavel', 'TEXT'], ['responsavel_email', 'TEXT'], ['anydesk', 'TEXT'],
+  ['hostname', 'TEXT'], ['configuracao', 'TEXT'], ['so', 'TEXT'], ['office', 'TEXT'], ['municipio', 'TEXT'],
+  ['ambiente', 'TEXT'], ['padronizado', 'INTEGER'], ['inventariado_em', 'INTEGER'],
+];
+// Mudança nestes campos vira linha em equipamento_eventos.
+const EQUIP_CAMPOS_HISTORICO = ['status', 'setor', 'local', 'responsavel', 'responsavel_email', 'ativo'];
+
+// O equipamento de uso pessoal acompanha o cadastro da pessoa quando a TI troca o nome ou o e-mail dela; sem isso
+// ela deixaria de ver o próprio notebook. Roda ANTES do UPDATE em solicitantes: acha pelo e-mail ainda atual.
+function stmtInventarioSeguePessoa(env, nomeAtual, { nome = null, email = null }) {
+  return env.CHAMADOS_DB.prepare(
+    `UPDATE equipamentos SET responsavel = COALESCE(?, responsavel), responsavel_email = COALESCE(?, responsavel_email), updated_at = ?
+      WHERE responsavel_email = (SELECT LOWER(TRIM(email)) FROM solicitantes WHERE name = ?)`
+  ).bind(nome, email, Date.now(), nomeAtual);
+}
+
+// Equipamento de uso pessoal só aparece para a própria pessoa (pelo e-mail do cadastro dela). Com responsável
+// mas sem e-mail, só a TI vê. Pede um bind: o nome do solicitante.
+const EQUIP_VISIVEL_AO_SOLICITANTE = `((responsavel IS NULL AND responsavel_email IS NULL)
+  OR responsavel_email = (SELECT LOWER(TRIM(email)) FROM solicitantes WHERE name = ?))`;
+
+// Número do AnyDesk: só dígitos (aceita digitado com espaços). Vira link anydesk:<número> no painel.
+function equipAnydesk(v) {
+  const t = equipTexto(v, 20, 'AnyDesk');
+  if (t === undefined || t === null) return t;
+  const n = t.replace(/\s+/g, '');
+  if (!/^\d{6,12}$/.test(n)) throw new Error('AnyDesk inválido (só os números, de 6 a 12 dígitos)');
+  return n;
+}
+
+function equipEmail(v) {
+  const t = equipTexto(v, 120, 'e-mail do responsável');
+  if (t === undefined || t === null) return t;
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(t)) throw new Error('e-mail do responsável inválido');
+  return t.toLowerCase();
+}
 
 // undefined = campo ausente (não mexe); null/'' = limpar; string = valor. Lança Error se inválido.
 function equipTexto(v, max, nome) {
@@ -3394,7 +3452,10 @@ async function resolveEquipamentoId(env, valor, { restrito = false, solicitante 
   if (restrito && solicitante && await contaExterna(env, solicitante)) return { erro: 'equipamento não encontrado' };
   try {
     const filtroTipo = restrito ? ` AND tipo IN (${EQUIP_TIPOS_SOLICITANTE.map(t => `'${t}'`).join(', ')})` : '';
-    const eq = await env.CHAMADOS_DB.prepare(`SELECT id FROM equipamentos WHERE id = ? AND ativo = 1 AND status != 'baixado'${filtroTipo}`).bind(valor).first();
+    if (restrito) await garantirEsquemaInventario(env);
+    const filtroPessoa = restrito ? ` AND ${EQUIP_VISIVEL_AO_SOLICITANTE}` : '';
+    const eq = await env.CHAMADOS_DB.prepare(`SELECT id FROM equipamentos WHERE id = ? AND ativo = 1 AND status != 'baixado'${filtroTipo}${filtroPessoa}`)
+      .bind(...(restrito ? [valor, solicitante ?? ''] : [valor])).first();
     return eq ? { id: eq.id } : { erro: 'equipamento não encontrado' };
   } catch {
     return { erro: 'equipamento não encontrado' };
@@ -3439,13 +3500,39 @@ async function handleListEquipamentosSolicitante(request, env) {
   const { results } = await env.CHAMADOS_DB.prepare(
     `SELECT id, tombamento, tipo, marca, modelo, setor, local FROM equipamentos
       WHERE ativo = 1 AND status != 'baixado' AND tipo IN (${EQUIP_TIPOS_SOLICITANTE.map(t => `'${t}'`).join(', ')})
+        AND ${EQUIP_VISIVEL_AO_SOLICITANTE}
       ORDER BY tipo, tombamento, modelo`
-  ).all();
+  ).bind(session.name).all();
   return jsonRes({ equipamentos: results || [] });
 }
 
+// Histórico do equipamento + chamados ligados a ele. Cada pessoa da TI só vê os chamados atribuídos a ela
+// (mesma regra de staffCanAccessChamado); a contagem total já está no card.
+async function handleAdminEquipamentoEventos(request, env, id) {
+  const staff = await isStaff(request, env);
+  if (!staff) return unauthorized();
+  await garantirEsquemaInventario(env);
+  const { results: eventos } = await env.CHAMADOS_DB.prepare(
+    'SELECT id, campo, de_valor, para_valor, autor, created_at FROM equipamento_eventos WHERE equipamento_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 100'
+  ).bind(id).all();
+  const { results: chamados } = await env.CHAMADOS_DB.prepare(
+    `SELECT c.id, c.numero, c.name, c.status, c.date_created FROM chamados c
+       JOIN chamado_assignees a ON a.chamado_id = c.id AND a.assignee_id = ?
+      WHERE c.equipamento_id = ? ORDER BY c.date_created DESC LIMIT 20`
+  ).bind(staff.operadorId, id).all();
+  return jsonRes({ eventos: eventos || [], chamados: chamados || [] });
+}
+
+function stmtEquipEvento(env, equipamentoId, campo, de, para, autor, quando) {
+  const txt = (v) => (v == null ? null : String(v));
+  return env.CHAMADOS_DB.prepare(
+    'INSERT INTO equipamento_eventos (id, equipamento_id, campo, de_valor, para_valor, autor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).bind(crypto.randomUUID(), equipamentoId, campo, txt(de), txt(para), autor, quando);
+}
+
 async function handleAdminSaveEquipamento(request, env, id) {
-  if (!(await isStaff(request, env))) return unauthorized();
+  const staff = await isStaff(request, env);
+  if (!staff) return unauthorized();
   await garantirEsquemaInventario(env);
   let body;
   try { body = await request.json(); } catch { return jsonRes({ error: 'corpo inválido' }, 400); }
@@ -3463,7 +3550,28 @@ async function handleAdminSaveEquipamento(request, env, id) {
       local:        equipTexto(body.local, 120, 'local'),
       ip:           equipIp(body.ip),
       observacao:   equipTexto(body.observacao, 500, 'observação'),
+      identificacao:     equipTexto(body.identificacao, 40, 'identificação'),
+      responsavel:       equipTexto(body.responsavel, 100, 'responsável'),
+      responsavel_email: equipEmail(body.responsavel_email),
+      anydesk:           equipAnydesk(body.anydesk),
+      hostname:          equipTexto(body.hostname, 60, 'nome na rede'),
+      configuracao:      equipTexto(body.configuracao, 160, 'configuração'),
+      so:                equipTexto(body.so, 60, 'sistema operacional'),
+      office:            equipTexto(body.office, 60, 'Office'),
+      municipio:         equipTexto(body.municipio, 60, 'município'),
     };
+    if (body.ambiente !== undefined) {
+      if (body.ambiente !== null && !EQUIP_AMBIENTES.includes(body.ambiente)) throw new Error('ambiente inválido');
+      d.ambiente = body.ambiente;
+    }
+    if (body.padronizado !== undefined) {
+      if (body.padronizado !== null && typeof body.padronizado !== 'boolean') throw new Error('padronizado inválido');
+      d.padronizado = body.padronizado === null ? null : body.padronizado ? 1 : 0;
+    }
+    if (body.inventariado_em !== undefined) {
+      if (body.inventariado_em !== null && (!Number.isInteger(body.inventariado_em) || body.inventariado_em <= 0)) throw new Error('data do inventário inválida');
+      d.inventariado_em = body.inventariado_em;
+    }
     for (const [campo, lista, nome] of [['tipo', EQUIP_TIPOS, 'tipo'], ['origem', EQUIP_ORIGENS, 'origem'], ['status', EQUIP_STATUS, 'situação']]) {
       if (body[campo] === undefined) continue;
       if (!lista.includes(body[campo])) throw new Error(`${nome} inválido`);
@@ -3478,18 +3586,23 @@ async function handleAdminSaveEquipamento(request, env, id) {
   }
 
   const agora = Date.now();
+  await garantirNomesOperadores(env);
+  const autor = nomeOperador(staff.operadorId);
   try {
     if (id === null) {
       if (!d.tipo) return jsonRes({ error: 'tipo é obrigatório' }, 400);
       const novo = crypto.randomUUID();
-      await env.CHAMADOS_DB.prepare(
-        `INSERT INTO equipamentos (id, tombamento, tipo, marca, modelo, numero_serie, origem, fornecedor, setor, local, ip, status, observacao, ativo, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
-      ).bind(novo, d.tombamento ?? null, d.tipo, d.marca ?? null, d.modelo ?? null, d.numero_serie ?? null,
-             d.origem ?? 'patrimonio', d.fornecedor ?? null, d.setor ?? null, d.local ?? null, d.ip ?? null,
-             d.status ?? 'ativo', d.observacao ?? null, agora, agora).run();
+      const linha = { id: novo, origem: 'patrimonio', status: 'ativo', ativo: 1, created_at: agora, updated_at: agora };
+      for (const [k, v] of Object.entries(d)) if (v !== undefined) linha[k] = v;
+      const colunas = Object.keys(linha); // nomes vêm só de `d`, montado acima; nunca do corpo do pedido
+      await env.CHAMADOS_DB.batch([
+        env.CHAMADOS_DB.prepare(`INSERT INTO equipamentos (${colunas.join(', ')}) VALUES (${colunas.map(() => '?').join(', ')})`).bind(...Object.values(linha)),
+        stmtEquipEvento(env, novo, 'cadastro', null, null, autor, agora),
+      ]);
       return jsonRes({ id: novo }, 201);
     }
+    const antes = await env.CHAMADOS_DB.prepare('SELECT * FROM equipamentos WHERE id = ?').bind(id).first();
+    if (!antes) return jsonRes({ error: 'equipamento não encontrado' }, 404);
     const sets = [];
     const binds = [];
     for (const [k, v] of Object.entries(d)) {
@@ -3499,8 +3612,13 @@ async function handleAdminSaveEquipamento(request, env, id) {
     if (body.ativo !== undefined) { sets.push('ativo = ?'); binds.push(body.ativo ? 1 : 0); }
     if (!sets.length) return jsonRes({ error: 'nada para atualizar' }, 400);
     sets.push('updated_at = ?'); binds.push(agora);
-    const r = await env.CHAMADOS_DB.prepare(`UPDATE equipamentos SET ${sets.join(', ')} WHERE id = ?`).bind(...binds, id).run();
-    if (!r.meta?.changes) return jsonRes({ error: 'equipamento não encontrado' }, 404);
+    const depois = { ...d, ativo: body.ativo === undefined ? undefined : (body.ativo ? 1 : 0) };
+    const mudou = EQUIP_CAMPOS_HISTORICO.filter(c => depois[c] !== undefined && depois[c] !== antes[c]);
+    // Mudança e histórico no mesmo batch (transação): não existe um sem o outro.
+    await env.CHAMADOS_DB.batch([
+      env.CHAMADOS_DB.prepare(`UPDATE equipamentos SET ${sets.join(', ')} WHERE id = ?`).bind(...binds, id),
+      ...mudou.map(c => stmtEquipEvento(env, id, c, antes[c], depois[c], autor, agora)),
+    ]);
     return jsonRes({ ok: true });
   } catch (err) {
     if (/UNIQUE/i.test(String(err.message))) return jsonRes({ error: 'já existe um equipamento com esse tombamento' }, 409);
@@ -3522,6 +3640,10 @@ async function aplicarEsquemaInventario(env) {
         origem TEXT NOT NULL DEFAULT 'patrimonio', fornecedor TEXT, setor INTEGER, local TEXT, ip TEXT,
         status TEXT NOT NULL DEFAULT 'ativo', observacao TEXT, ativo INTEGER NOT NULL DEFAULT 1,
         created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`),
+      db.prepare(`CREATE TABLE IF NOT EXISTS equipamento_eventos (
+        id TEXT PRIMARY KEY, equipamento_id TEXT NOT NULL, campo TEXT NOT NULL, de_valor TEXT, para_valor TEXT,
+        autor TEXT, created_at INTEGER NOT NULL)`),
+      db.prepare(`CREATE INDEX IF NOT EXISTS idx_equipamento_eventos ON equipamento_eventos (equipamento_id, created_at)`),
       db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_equipamentos_tombamento ON equipamentos (tombamento) WHERE tombamento IS NOT NULL`),
       db.prepare(`CREATE INDEX IF NOT EXISTS idx_equipamentos_tipo ON equipamentos (tipo)`),
       db.prepare(`CREATE TABLE IF NOT EXISTS toners (
@@ -3540,17 +3662,24 @@ async function aplicarEsquemaInventario(env) {
   // Colunas acrescentadas depois da primeira versão das tabelas (bancos que já tinham a tabela). Confere antes
   // de alterar, para não gerar um erro "duplicate column" no log a cada instância fria; se a conferência
   // falhar, tenta o ALTER do mesmo jeito e tolera a duplicata.
-  for (const [tabela, coluna, definicao] of [['chamados', 'equipamento_id', 'TEXT'], ['equipamentos', 'ip', 'TEXT'], ['toners', 'nivel_percentual', 'INTEGER'], ['toners', 'nivel_lido_em', 'INTEGER']]) {
-    let existe = false;
+  // Uma conferência por tabela (não por coluna): cada consulta conta no limite por requisição do Worker.
+  for (const [tabela, colunas] of [
+    ['chamados', [['equipamento_id', 'TEXT']]],
+    ['equipamentos', [['ip', 'TEXT'], ...EQUIP_COLUNAS_NOVAS]],
+    ['toners', [['nivel_percentual', 'INTEGER'], ['nivel_lido_em', 'INTEGER']]],
+  ]) {
+    let existentes = new Set();
     try {
       const { results } = await db.prepare(`SELECT name FROM pragma_table_info('${tabela}')`).all();
-      existe = (results || []).some(r => r.name === coluna);
+      existentes = new Set((results || []).map(r => r.name));
     } catch { /* segue para o ALTER */ }
-    if (existe) continue;
-    try {
-      await db.prepare(`ALTER TABLE ${tabela} ADD COLUMN ${coluna} ${definicao}`).run();
-    } catch (err) {
-      if (!/duplicate column/i.test(err.message)) return `acrescentar ${tabela}.${coluna} falhou: ${err.message}`;
+    for (const [coluna, definicao] of colunas) {
+      if (existentes.has(coluna)) continue;
+      try {
+        await db.prepare(`ALTER TABLE ${tabela} ADD COLUMN ${coluna} ${definicao}`).run();
+      } catch (err) {
+        if (!/duplicate column/i.test(err.message)) return `acrescentar ${tabela}.${coluna} falhou: ${err.message}`;
+      }
     }
   }
   // Uma impressora não tem dois toners ativos da mesma cor. Rede de segurança contra corrida de duplo clique: a

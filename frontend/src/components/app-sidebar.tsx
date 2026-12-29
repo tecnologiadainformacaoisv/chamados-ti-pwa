@@ -5,6 +5,7 @@ import {
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuBadge,
@@ -27,16 +28,22 @@ import { version } from "../../package.json"
 
 export type Secao = "gestao" | "dashboard" | "inventario" | "toners" | "solicitacoes" | "usuarios"
 
-const NAV_ITEMS: { id: Secao; label: string; icon: typeof ClipboardList }[] = [
-  { id: "gestao", label: "Gestão", icon: ClipboardList },
-  { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { id: "inventario", label: "Inventário", icon: Monitor },
-  { id: "toners", label: "Toners", icon: Printer },
-  { id: "solicitacoes", label: "Solicitações", icon: Package },
+type NavItem = { id: Secao; label: string; icon: typeof ClipboardList }
+// Em grupos desde 2026-12-29, quando o painel passou a reunir os outros sistemas da TI.
+const NAV_GRUPOS: { titulo: string; itens: NavItem[] }[] = [
+  { titulo: "Atendimento", itens: [
+    { id: "gestao", label: "Gestão", icon: ClipboardList },
+    { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
+    { id: "solicitacoes", label: "Solicitações", icon: Package },
+  ] },
+  { titulo: "Equipamentos", itens: [
+    { id: "inventario", label: "Inventário", icon: Monitor },
+    { id: "toners", label: "Toners", icon: Printer },
+  ] },
   // Fase M1 (2026-08-13, migração de saída da ClickUp) — antes disso, a lista de
   // solicitantes só existia como custom field dentro da ClickUp; agora a TI gerencia
   // aqui direto.
-  { id: "usuarios", label: "Usuários", icon: Users },
+  { titulo: "Pessoas", itens: [{ id: "usuarios", label: "Usuários", icon: Users }] },
 ]
 
 // Espelha a mesma sidebar (navy, Gestão/Dashboard) que já existe em admin.html —
@@ -59,6 +66,8 @@ export function AppSidebar({
   // Usuários é só do desenvolvedor (admin); o operador não vê a seção.
   const { role } = useAdminAuth()
   const { pendentes: solicitacoesPendentes, ativo: solicitacoesAtivo } = useSolicitacoesPendentes()
+  const visivel = (item: NavItem) => (item.id !== "usuarios" || role === "admin") && (item.id !== "solicitacoes" || solicitacoesAtivo)
+  const grupos = NAV_GRUPOS.map((g) => ({ ...g, itens: g.itens.filter(visivel) })).filter((g) => g.itens.length > 0)
   return (
     <Sidebar
       collapsible="icon"
@@ -98,10 +107,13 @@ export function AppSidebar({
         </div>
       </SidebarHeader>
       <SidebarContent>
-        <SidebarGroup>
+        {grupos.map((grupo) => (
+        <SidebarGroup key={grupo.titulo} className="py-1">
+          {/* Recolhida, o título fica invisível mas ainda ocuparia o lugar do botão vizinho: não pode receber clique. */}
+          <SidebarGroupLabel className="pointer-events-none text-sidebar-foreground/70">{grupo.titulo}</SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
-              {NAV_ITEMS.filter((item) => (item.id !== "usuarios" || role === "admin") && (item.id !== "solicitacoes" || solicitacoesAtivo)).map((item) => (
+              {grupo.itens.map((item) => (
                 <SidebarMenuItem key={item.id}>
                   <SidebarMenuButton
                     isActive={secaoAtiva === item.id}
@@ -126,6 +138,7 @@ export function AppSidebar({
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
+        ))}
       </SidebarContent>
       {/* Controle de sidebar estilo Supabase (2026-09-15, pedido do usuário) — o ícone
           de controle fica sempre visível, mesmo colapsada (é o único jeito de voltar
