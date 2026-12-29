@@ -270,6 +270,11 @@ async function routeRequest(request, env, ctx) {
       if (pathname === '/admin/equipamentos') return handleAdminSaveEquipamento(request, env, null);
       const equipSaveMatch = pathname.match(/^\/admin\/equipamentos\/([^/]+)$/);
       if (equipSaveMatch) return handleAdminSaveEquipamento(request, env, equipSaveMatch[1]);
+      if (pathname === '/admin/colaboradores') return handleAdminSaveColaborador(request, env, null);
+      const colabExcluirMatch = pathname.match(/^\/admin\/colaboradores\/([^/]+)\/excluir$/);
+      if (colabExcluirMatch) return handleAdminExcluirColaborador(request, env, colabExcluirMatch[1]);
+      const colabSaveMatch = pathname.match(/^\/admin\/colaboradores\/([^/]+)$/);
+      if (colabSaveMatch) return handleAdminSaveColaborador(request, env, colabSaveMatch[1]);
       if (pathname === '/admin/solicitantes') return handleAdminCreateSolicitante(request, env);
       if (pathname === '/admin/operadores') return handleAdminSetOperador(request, env);
       if (pathname === '/admin/solicitantes/emails/bulk') return handleAdminBulkSetSolicitanteEmails(request, env);
@@ -310,6 +315,9 @@ async function routeRequest(request, env, ctx) {
       if (pathname === '/admin/equipamentos') return handleAdminListEquipamentos(request, env);
       const equipEventosMatch = pathname.match(/^\/admin\/equipamentos\/([^/]+)\/eventos$/);
       if (equipEventosMatch) return handleAdminEquipamentoEventos(request, env, equipEventosMatch[1]);
+      if (pathname === '/admin/colaboradores') return handleAdminListColaboradores(request, env);
+      const colabEventosMatch = pathname.match(/^\/admin\/colaboradores\/([^/]+)\/eventos$/);
+      if (colabEventosMatch) return handleAdminColaboradorEventos(request, env, colabEventosMatch[1]);
       if (pathname === '/admin/toners')      return handleAdminListToners(request, env);
       if (pathname === '/api/equipamentos')  return handleListEquipamentosSolicitante(request, env);
       const eventosGetMatch = pathname.match(/^\/admin\/tasks\/([^/]+)\/eventos$/);
@@ -2714,10 +2722,12 @@ async function d1SetSolicitanteAtivo(env, name, ativo) {
 // handleAdminBulkSetSolicitanteEmails).
 async function d1SetSolicitanteEmail(env, name, email) {
   await garantirEsquemaInventario(env);
+  const anterior = await emailDoSolicitante(env, name);
   const [, result] = await env.CHAMADOS_DB.batch([
     stmtInventarioSeguePessoa(env, name, { email }),
     env.CHAMADOS_DB.prepare('UPDATE solicitantes SET email = ? WHERE name = ?').bind(email, name),
   ]);
+  await colabSegueEmail(env, anterior, email);
   return { updated: (result.meta?.changes ?? 0) > 0 };
 }
 
@@ -3013,9 +3023,11 @@ async function handleAdminRenomearSolicitante(request, env, name) {
     env.CHAMADOS_DB.prepare('UPDATE chamados SET solicitante = ? WHERE solicitante = ?').bind(novo, antigo),
     env.CHAMADOS_DB.prepare('UPDATE solicitacoes SET solicitante = ? WHERE solicitante = ?').bind(novo, antigo),
   ];
+  const emailAnterior = await emailDoSolicitante(env, antigo);
   try {
     await garantirEsquemaSolicitacoes(env);
     await env.CHAMADOS_DB.batch(stmts);
+    await colabSegueEmail(env, emailAnterior, email);
   } catch (err) {
     return jsonRes({ error: /unique/i.test(err.message) ? 'e-mail já usado por outro solicitante' : err.message }, 409);
   }
@@ -3710,6 +3722,209 @@ async function handleAdminMigrateSchemaEquipamentos(request, env) {
   if (!(await isAdmin(request, env))) return unauthorized();
   const erro = await aplicarEsquemaInventario(env);
   return erro ? jsonRes({ error: `migração de schema falhou: ${erro}` }, 500) : jsonRes({ ok: true });
+}
+
+// =====================================================================
+// CONTROLE DE ACESSOS (2026-12-29, veio do painel local que lia CSV)
+//   GET  /admin/colaboradores              pessoas e contas de setor, com equipamento em uso e cadastro no Chamados
+//   POST /admin/colaboradores              cria
+//   POST /admin/colaboradores/:id          edita; `desligado` e `revogado` controlam o desligamento
+//   POST /admin/colaboradores/:id/excluir  apaga a ficha e o histórico (dado pessoal: precisa dar para apagar)
+//   GET  /admin/colaboradores/:id/eventos  histórico de mudanças
+// Tudo SÓ admin. Senha e credencial não têm coluna, de propósito.
+// =====================================================================
+const COLAB_TIPOS = ['colaborador', 'setorial'];
+const COLAB_TITAN = ['ativo', 'suspenso', 'inativo'];
+const COLAB_OMIE = ['ativo', 'revogado'];
+const COLAB_REVOGACOES = ['titan', 'omie', 'chamados', 'equipamento'];
+const COLAB_TEXTOS = [ // [campo, máximo, nome na mensagem]
+  ['cargo', 80, 'cargo'], ['grau', 60, 'grau'], ['setor', 60, 'setor'], ['gmail', 120, 'e-mail alternativo'],
+  ['telefone', 30, 'telefone'], ['omie_usuario', 100, 'usuário do OMIE'], ['omie_grupo', 80, 'grupo do OMIE'], ['observacao', 500, 'observação'],
+];
+const COLAB_CAMPOS_HISTORICO = ['nome', 'email', 'tipo', 'cargo', 'setor', 'titan_situacao', 'titan_nivel', 'omie_situacao', 'omie_grupo',
+  'desligado_em', 'rev_titan_em', 'rev_omie_em', 'rev_chamados_em', 'rev_equipamento_em'];
+
+async function emailDoSolicitante(env, nome) {
+  const r = await env.CHAMADOS_DB.prepare('SELECT email FROM solicitantes WHERE name = ?').bind(nome).first();
+  return r?.email?.trim().toLowerCase() || null;
+}
+
+// A ficha de acesso é ligada pelo e-mail: acompanha a troca feita no cadastro. Se já houver outra ficha com o
+// e-mail novo, fica como está (OR IGNORE). Falha aqui não pode desfazer a troca já gravada.
+async function colabSegueEmail(env, anterior, novo) {
+  if (!anterior || !novo || anterior === novo.toLowerCase()) return;
+  try {
+    await garantirEsquemaColaboradores(env);
+    await env.CHAMADOS_DB.prepare('UPDATE OR IGNORE colaboradores SET email = ?, updated_at = ? WHERE email = ?')
+      .bind(novo.toLowerCase(), Date.now(), anterior).run();
+  } catch (err) {
+    console.error(`ficha de acesso não acompanhou a troca de e-mail: ${err.message}`);
+  }
+}
+
+const esquemaColaboradoresGarantido = new WeakSet();
+async function garantirEsquemaColaboradores(env) {
+  const db = env.CHAMADOS_DB;
+  if (esquemaColaboradoresGarantido.has(db)) return;
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS colaboradores (
+      id TEXT PRIMARY KEY, nome TEXT NOT NULL, tipo TEXT NOT NULL DEFAULT 'colaborador', email TEXT, cargo TEXT, grau TEXT,
+      setor TEXT, ambiente TEXT, gmail TEXT, telefone TEXT, titan_situacao TEXT, titan_nivel INTEGER, omie_usuario TEXT,
+      omie_situacao TEXT, omie_grupo TEXT, observacao TEXT, desligado_em INTEGER, rev_titan_em INTEGER, rev_omie_em INTEGER,
+      rev_chamados_em INTEGER, rev_equipamento_em INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)`),
+    db.prepare(`CREATE UNIQUE INDEX IF NOT EXISTS idx_colaboradores_email ON colaboradores (email) WHERE email IS NOT NULL`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS colaborador_eventos (
+      id TEXT PRIMARY KEY, colaborador_id TEXT NOT NULL, campo TEXT NOT NULL, de_valor TEXT, para_valor TEXT,
+      autor TEXT, created_at INTEGER NOT NULL)`),
+    db.prepare(`CREATE INDEX IF NOT EXISTS idx_colaborador_eventos ON colaborador_eventos (colaborador_id, created_at)`),
+  ]);
+  esquemaColaboradoresGarantido.add(db);
+}
+
+async function handleAdminListColaboradores(request, env) {
+  if (!(await isAdmin(request, env))) return unauthorized();
+  await garantirEsquemaColaboradores(env);
+  await garantirEsquemaInventario(env);
+  const db = env.CHAMADOS_DB;
+  const [{ results: pessoas }, { results: equipamentos }, { results: solicitantes }] = await Promise.all([
+    db.prepare('SELECT * FROM colaboradores ORDER BY nome COLLATE NOCASE').all(),
+    db.prepare('SELECT id, tipo, tombamento, identificacao, marca, modelo, anydesk, responsavel_email FROM equipamentos WHERE ativo = 1 AND responsavel_email IS NOT NULL').all(),
+    db.prepare('SELECT name, email, ativo FROM solicitantes WHERE email IS NOT NULL').all(),
+  ]);
+  // A ligação é pelo e-mail: o mesmo que identifica o solicitante e o responsável pelo equipamento.
+  const porEmail = new Map();
+  for (const e of equipamentos || []) {
+    const k = e.responsavel_email.toLowerCase();
+    porEmail.set(k, [...(porEmail.get(k) ?? []), e]);
+  }
+  const cadastro = new Map((solicitantes || []).map(s => [s.email.trim().toLowerCase(), s]));
+  return jsonRes({
+    colaboradores: (pessoas || []).map(p => {
+      const s = p.email ? cadastro.get(p.email) : undefined;
+      return {
+        ...p,
+        equipamentos: (p.email && porEmail.get(p.email)) || [],
+        chamados: s ? { nome: s.name, ativo: !!s.ativo } : null,
+      };
+    }),
+  });
+}
+
+async function handleAdminSaveColaborador(request, env, id) {
+  const staff = await getStaff(request, env);
+  if (!staff || staff.role !== 'admin') return unauthorized();
+  await garantirEsquemaColaboradores(env);
+  let body;
+  try { body = await request.json(); } catch { return jsonRes({ error: 'corpo inválido' }, 400); }
+  if (!body || typeof body !== 'object') return jsonRes({ error: 'corpo inválido' }, 400);
+
+  const d = {};
+  try {
+    for (const [campo, max, nome] of COLAB_TEXTOS) {
+      const v = equipTexto(body[campo], max, nome);
+      if (v !== undefined) d[campo] = v;
+    }
+    const nome = equipTexto(body.nome, 120, 'nome');
+    if (nome !== undefined) {
+      if (!nome) throw new Error('nome é obrigatório');
+      d.nome = nome;
+    }
+    const email = equipTexto(body.email, 120, 'e-mail');
+    if (email !== undefined) {
+      // O export do Titan corta endereços com "..."; gravar um cortado quebraria a ligação com o resto.
+      if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.includes('..'))) throw new Error('e-mail inválido ou cortado');
+      d.email = email ? email.toLowerCase() : null;
+    }
+    for (const [campo, lista, rotulo] of [['tipo', COLAB_TIPOS, 'tipo'], ['ambiente', EQUIP_AMBIENTES, 'ambiente'],
+      ['titan_situacao', COLAB_TITAN, 'situação no Titan'], ['omie_situacao', COLAB_OMIE, 'situação no OMIE']]) {
+      if (body[campo] === undefined) continue;
+      if (body[campo] === null && campo !== 'tipo') { d[campo] = null; continue; }
+      if (!lista.includes(body[campo])) throw new Error(`${rotulo} inválido`);
+      d[campo] = body[campo];
+    }
+    if (body.titan_nivel !== undefined) {
+      if (body.titan_nivel !== null && ![1, 2, 3].includes(body.titan_nivel)) throw new Error('nível inválido');
+      d.titan_nivel = body.titan_nivel;
+    }
+    if (body.desligado !== undefined && typeof body.desligado !== 'boolean') throw new Error('desligado precisa ser verdadeiro ou falso');
+    if (body.revogado !== undefined) {
+      const r = body.revogado;
+      if (!r || typeof r !== 'object' || Object.entries(r).some(([k, v]) => !COLAB_REVOGACOES.includes(k) || typeof v !== 'boolean')) {
+        throw new Error('revogação inválida');
+      }
+    }
+  } catch (e) {
+    return jsonRes({ error: e.message }, 400);
+  }
+
+  const db = env.CHAMADOS_DB;
+  const agora = Date.now();
+  await garantirNomesOperadores(env);
+  const autor = nomeOperador(staff.operadorId);
+  try {
+    if (id === null) {
+      if (!d.nome) return jsonRes({ error: 'nome é obrigatório' }, 400);
+      const novo = crypto.randomUUID();
+      const linha = { id: novo, tipo: 'colaborador', created_at: agora, updated_at: agora, ...d };
+      const colunas = Object.keys(linha); // nomes vêm só de `d`, montado acima; nunca do corpo do pedido
+      await db.batch([
+        db.prepare(`INSERT INTO colaboradores (${colunas.join(', ')}) VALUES (${colunas.map(() => '?').join(', ')})`).bind(...Object.values(linha)),
+        stmtColabEvento(env, novo, 'cadastro', null, null, autor, agora),
+      ]);
+      return jsonRes({ id: novo }, 201);
+    }
+    const antes = await db.prepare('SELECT * FROM colaboradores WHERE id = ?').bind(id).first();
+    if (!antes) return jsonRes({ error: 'pessoa não encontrada' }, 404);
+    if (body.desligado === true && !antes.desligado_em) d.desligado_em = agora;
+    if (body.desligado === false) {
+      Object.assign(d, { desligado_em: null, rev_titan_em: null, rev_omie_em: null, rev_chamados_em: null, rev_equipamento_em: null });
+    }
+    for (const [item, feito] of Object.entries(body.revogado ?? {})) {
+      d[`rev_${item}_em`] = feito ? agora : null;
+      // Marcar a revogação também atualiza a situação, para a lista não continuar dizendo "ativo".
+      if (feito && item === 'titan' && antes.titan_situacao === 'ativo') d.titan_situacao = 'suspenso';
+      if (feito && item === 'omie' && antes.omie_situacao === 'ativo') d.omie_situacao = 'revogado';
+    }
+    const campos = Object.keys(d);
+    if (!campos.length) return jsonRes({ error: 'nada para atualizar' }, 400);
+    const mudou = COLAB_CAMPOS_HISTORICO.filter(c => d[c] !== undefined && d[c] !== antes[c]);
+    await db.batch([
+      db.prepare(`UPDATE colaboradores SET ${campos.map(c => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ?`).bind(...campos.map(c => d[c]), agora, id),
+      ...mudou.map(c => stmtColabEvento(env, id, c, antes[c], d[c], autor, agora)),
+    ]);
+    return jsonRes({ ok: true });
+  } catch (err) {
+    if (/UNIQUE/i.test(String(err.message))) return jsonRes({ error: 'já existe uma ficha com esse e-mail' }, 409);
+    return jsonRes({ error: `não foi possível salvar: ${err.message}` }, 400);
+  }
+}
+
+function stmtColabEvento(env, colaboradorId, campo, de, para, autor, quando) {
+  const txt = (v) => (v == null ? null : String(v));
+  return env.CHAMADOS_DB.prepare(
+    'INSERT INTO colaborador_eventos (id, colaborador_id, campo, de_valor, para_valor, autor, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'
+  ).bind(crypto.randomUUID(), colaboradorId, campo, txt(de), txt(para), autor, quando);
+}
+
+async function handleAdminColaboradorEventos(request, env, id) {
+  if (!(await isAdmin(request, env))) return unauthorized();
+  await garantirEsquemaColaboradores(env);
+  const { results } = await env.CHAMADOS_DB.prepare(
+    'SELECT id, campo, de_valor, para_valor, autor, created_at FROM colaborador_eventos WHERE colaborador_id = ? ORDER BY created_at DESC, rowid DESC LIMIT 100'
+  ).bind(id).all();
+  return jsonRes({ eventos: results || [] });
+}
+
+async function handleAdminExcluirColaborador(request, env, id) {
+  if (!(await isAdmin(request, env))) return unauthorized();
+  await garantirEsquemaColaboradores(env);
+  const db = env.CHAMADOS_DB;
+  if (!(await db.prepare('SELECT 1 AS ok FROM colaboradores WHERE id = ?').bind(id).first())) return jsonRes({ error: 'pessoa não encontrada' }, 404);
+  await db.batch([
+    db.prepare('DELETE FROM colaborador_eventos WHERE colaborador_id = ?').bind(id),
+    db.prepare('DELETE FROM colaboradores WHERE id = ?').bind(id),
+  ]);
+  return jsonRes({ ok: true });
 }
 
 // =====================================================================

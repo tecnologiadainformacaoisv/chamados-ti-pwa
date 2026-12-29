@@ -2795,6 +2795,74 @@ async function test(name, fn) {
   const eqPost = (env, path, body, headers = ADM) => worker.fetch(req('POST', path, { headers, body: JSON.stringify(body) }), env);
   const eqGet = (env, path, headers = ADM) => worker.fetch(req('GET', path, { headers }), env);
 
+  // ---------------- Controle de Acessos (2026-12-29) ----------------
+  const colabLista = async (env) => (await (await eqGet(env, '/admin/colaboradores')).json()).colaboradores;
+
+  await test('acessos: só o admin lê, cria, edita e apaga (operador e anônimo levam 403)', async () => {
+    const env = eqEnv();
+    env.OPERADOR_SECRETS = JSON.stringify({ 200498355: 'chave-do-operador' });
+    const { id } = await (await eqPost(env, '/admin/colaboradores', { nome: 'Pessoa Teste' })).json();
+    for (const headers of [{}, { 'X-Admin-Secret': 'chave-do-operador' }]) {
+      assert.strictEqual((await eqGet(env, '/admin/colaboradores', headers)).status, 403);
+      assert.strictEqual((await eqGet(env, `/admin/colaboradores/${id}/eventos`, headers)).status, 403);
+      assert.strictEqual((await eqPost(env, '/admin/colaboradores', { nome: 'Outra' }, headers)).status, 403);
+      assert.strictEqual((await eqPost(env, `/admin/colaboradores/${id}`, { nome: 'Outra' }, headers)).status, 403);
+      assert.strictEqual((await eqPost(env, `/admin/colaboradores/${id}/excluir`, {}, headers)).status, 403);
+    }
+    assert.strictEqual((await colabLista(env)).length, 1);
+  });
+
+  await test('acessos: valida os campos, recusa e-mail cortado e repetido, e ignora senha', async () => {
+    const env = eqEnv();
+    for (const corpo of [{}, { nome: '' }, { nome: 'X', email: 'pessoa@instit...' }, { nome: 'X', tipo: 'outro' }, { nome: 'X', titan_nivel: 4 }, { nome: 'X', revogado: { banco: true } }]) {
+      assert.strictEqual((await eqPost(env, '/admin/colaboradores', corpo)).status, 400, JSON.stringify(corpo));
+    }
+    assert.strictEqual((await eqPost(env, '/admin/colaboradores', { nome: 'A', email: 'A@Exemplo.com', senha: 'nao-guardar' })).status, 201);
+    assert.strictEqual((await eqPost(env, '/admin/colaboradores', { nome: 'B', email: 'a@exemplo.com' })).status, 409);
+    const [p] = await colabLista(env);
+    assert.strictEqual(p.email, 'a@exemplo.com');
+    assert.ok(!('senha' in p));
+  });
+
+  await test('acessos: liga equipamento e cadastro pelo e-mail; desligamento registra, revoga e desfaz', async () => {
+    const env = eqEnv();
+    await eqPost(env, '/admin/equipamentos', { tipo: 'notebook', identificacao: 'EX-1', responsavel: 'Pessoa', responsavel_email: 'pessoa@exemplo.com' });
+    const { id } = await (await eqPost(env, '/admin/colaboradores', { nome: 'Pessoa', email: 'pessoa@exemplo.com', titan_situacao: 'ativo', omie_situacao: 'ativo' })).json();
+    let [p] = await colabLista(env);
+    assert.strictEqual(p.equipamentos[0].identificacao, 'EX-1');
+    assert.strictEqual(p.chamados, null);
+    assert.strictEqual((await eqPost(env, `/admin/colaboradores/${id}`, { desligado: true })).status, 200);
+    assert.strictEqual((await eqPost(env, `/admin/colaboradores/${id}`, { revogado: { titan: true, omie: true } })).status, 200);
+    [p] = await colabLista(env);
+    assert.ok(p.desligado_em && p.rev_titan_em && p.rev_omie_em && !p.rev_chamados_em);
+    assert.deepStrictEqual([p.titan_situacao, p.omie_situacao], ['suspenso', 'revogado']);
+    const { eventos } = await (await eqGet(env, `/admin/colaboradores/${id}/eventos`)).json();
+    for (const c of ['cadastro', 'desligado_em', 'rev_titan_em', 'titan_situacao', 'omie_situacao']) assert.ok(eventos.some(e => e.campo === c), c);
+    assert.ok(eventos.every(e => e.autor));
+    await eqPost(env, `/admin/colaboradores/${id}`, { desligado: false });
+    [p] = await colabLista(env);
+    assert.deepStrictEqual([p.desligado_em, p.rev_titan_em], [null, null]);
+  });
+
+  await test('acessos: a ficha acompanha a troca de e-mail no cadastro', async () => {
+    const env = eqEnv();
+    env.CHAMADOS_DB.prepare('INSERT INTO solicitantes (name, email, ativo, created_at) VALUES (?, ?, 1, 1)').bind('Pessoa', 'antigo@institutosaovicente.com.br').run();
+    await eqPost(env, '/admin/colaboradores', { nome: 'Pessoa', email: 'antigo@institutosaovicente.com.br' });
+    assert.strictEqual((await eqPost(env, '/admin/solicitantes/Pessoa/email', { email: 'novo@institutosaovicente.com.br' })).status, 200);
+    const [p] = await colabLista(env);
+    assert.deepStrictEqual([p.email, p.chamados?.nome], ['novo@institutosaovicente.com.br', 'Pessoa']);
+  });
+
+  await test('acessos: excluir apaga a ficha e o histórico; 404 se não existe', async () => {
+    const env = eqEnv();
+    const { id } = await (await eqPost(env, '/admin/colaboradores', { nome: 'Pessoa' })).json();
+    assert.strictEqual((await eqPost(env, `/admin/colaboradores/${id}/excluir`, {})).status, 200);
+    assert.strictEqual((await colabLista(env)).length, 0);
+    assert.strictEqual((await (await eqGet(env, `/admin/colaboradores/${id}/eventos`)).json()).eventos.length, 0);
+    assert.strictEqual((await eqPost(env, `/admin/colaboradores/${id}/excluir`, {})).status, 404);
+    assert.strictEqual((await eqPost(env, '/admin/colaboradores/nao-existe', { nome: 'X' })).status, 404);
+  });
+
   await test('equipamentos: criar exige admin e tipo, e a lista mostra o que foi criado', async () => {
     const env = eqEnv();
     assert.strictEqual((await eqPost(env, '/admin/equipamentos', { tipo: 'impressora' }, {})).status, 403);

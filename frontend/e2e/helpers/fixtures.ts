@@ -214,7 +214,7 @@ export async function gotoAdminLoggedIn(page: Page, secret = ADMIN_SECRET, linha
  * mobile (<768px, ver use-mobile.ts) a sidebar vira um Sheet escondido por padrão,
  * então precisa abrir o trigger antes do item de nav ficar clicável; em desktop ela
  * já está lá (só em modo ícone, mas presente), o trigger não existe/não faz efeito. */
-export async function abrirSecaoAdmin(page: Page, nome: "Gestão" | "Dashboard" | "Inventário" | "Toners" | "Solicitações" | "Usuários") {
+export async function abrirSecaoAdmin(page: Page, nome: "Gestão" | "Dashboard" | "Inventário" | "Toners" | "Solicitações" | "Usuários" | "Controle de Acessos") {
   const item = page.getByRole("button", { name: nome })
   const eraMobile = !(await item.isVisible().catch(() => false))
   if (eraMobile) {

@@ -297,3 +297,16 @@ CREATE TABLE IF NOT EXISTS operadores (
   id   INTEGER PRIMARY KEY,   -- id do operador (o mesmo de OPERADOR_IDS no Worker)
   nome TEXT NOT NULL
 );
+
+-- Controle de Acessos (2026-12-29): pessoas e contas de setor, só para admin. Sem senha nem credencial.
+-- O Worker também cria no primeiro uso.
+CREATE TABLE IF NOT EXISTS colaboradores (
+  id TEXT PRIMARY KEY, nome TEXT NOT NULL, tipo TEXT NOT NULL DEFAULT 'colaborador', email TEXT, cargo TEXT, grau TEXT,
+  setor TEXT, ambiente TEXT, gmail TEXT, telefone TEXT, titan_situacao TEXT, titan_nivel INTEGER, omie_usuario TEXT,
+  omie_situacao TEXT, omie_grupo TEXT, observacao TEXT, desligado_em INTEGER, rev_titan_em INTEGER, rev_omie_em INTEGER,
+  rev_chamados_em INTEGER, rev_equipamento_em INTEGER, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_colaboradores_email ON colaboradores (email) WHERE email IS NOT NULL;
+CREATE TABLE IF NOT EXISTS colaborador_eventos (
+  id TEXT PRIMARY KEY, colaborador_id TEXT NOT NULL, campo TEXT NOT NULL, de_valor TEXT, para_valor TEXT,
+  autor TEXT, created_at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_colaborador_eventos ON colaborador_eventos (colaborador_id, created_at);

@@ -1,4 +1,4 @@
-import { ClipboardList, LayoutDashboard, Monitor, Package, Printer, Users } from "lucide-react"
+import { ClipboardList, KeyRound, LayoutDashboard, Monitor, Package, Printer, Users } from "lucide-react"
 import {
   Sidebar,
   SidebarContent,
@@ -26,7 +26,7 @@ import iconIsv from "@/assets/icon-isv.svg"
 // import permite o Rollup fazer tree-shaking do resto.
 import { version } from "../../package.json"
 
-export type Secao = "gestao" | "dashboard" | "inventario" | "toners" | "solicitacoes" | "usuarios"
+export type Secao = "gestao" | "dashboard" | "inventario" | "toners" | "solicitacoes" | "usuarios" | "acessos"
 
 type NavItem = { id: Secao; label: string; icon: typeof ClipboardList }
 // Em grupos desde 2026-12-29, quando o painel passou a reunir os outros sistemas da TI.
@@ -43,7 +43,10 @@ const NAV_GRUPOS: { titulo: string; itens: NavItem[] }[] = [
   // Fase M1 (2026-08-13, migração de saída da ClickUp) — antes disso, a lista de
   // solicitantes só existia como custom field dentro da ClickUp; agora a TI gerencia
   // aqui direto.
-  { titulo: "Pessoas", itens: [{ id: "usuarios", label: "Usuários", icon: Users }] },
+  { titulo: "Pessoas", itens: [
+    { id: "usuarios", label: "Usuários", icon: Users },
+    { id: "acessos", label: "Controle de Acessos", icon: KeyRound },
+  ] },
 ]
 
 // Espelha a mesma sidebar (navy, Gestão/Dashboard) que já existe em admin.html —
@@ -63,10 +66,10 @@ export function AppSidebar({
   onMouseEnter?: () => void
   onMouseLeave?: () => void
 }) {
-  // Usuários é só do desenvolvedor (admin); o operador não vê a seção.
+  // Usuários e Controle de Acessos são só do admin; o operador não vê as seções.
   const { role } = useAdminAuth()
   const { pendentes: solicitacoesPendentes, ativo: solicitacoesAtivo } = useSolicitacoesPendentes()
-  const visivel = (item: NavItem) => (item.id !== "usuarios" || role === "admin") && (item.id !== "solicitacoes" || solicitacoesAtivo)
+  const visivel = (item: NavItem) => ((item.id !== "usuarios" && item.id !== "acessos") || role === "admin") && (item.id !== "solicitacoes" || solicitacoesAtivo)
   const grupos = NAV_GRUPOS.map((g) => ({ ...g, itens: g.itens.filter(visivel) })).filter((g) => g.itens.length > 0)
   return (
     <Sidebar

@@ -4,6 +4,11 @@ Todas as mudanças relevantes do Chamados de TI. Formato baseado em [Keep a Chan
 
 > Gerado em 22/12/2026 a partir das tags e dos commits (`feat`, `fix`, `refactor`, `perf`; `docs`, `chore` e `test` ficam de fora). A versão vive em `frontend/package.json` e nas tags `vX.Y.Z`. Daqui em diante, atualizar a cada versão.
 
+## [1.58.0] - 2026-12-29
+
+### Adicionado
+- aba Controle de Acessos, só para admin: contas no Titan e no OMIE, equipamento e cadastro no Chamados de cada pessoa, alerta "Revisar", registro de desligamento, histórico, atualização por CSV com conferência antes de gravar e exportação
+
 ## [1.57.0] - 2026-12-29
 
 ### Adicionado

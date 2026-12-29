@@ -10,6 +10,7 @@ import { GestaoView } from "@/components/gestao-view"
 import { DashboardView } from "@/components/dashboard-view"
 import { UsuariosView } from "@/components/usuarios-view"
 import { InventarioView } from "@/components/inventario-view"
+import { ControleAcessosView } from "@/components/controle-acessos-view"
 import { TonersView } from "@/components/toners-view"
 import { SolicitacoesAdmin } from "@/components/solicitacoes-admin"
 import { AdminNotifBanner } from "@/components/admin-notif-banner"
@@ -52,6 +53,10 @@ const SECAO_META: Record<Secao, { titulo: string; subtitulo: string }> = {
   solicitacoes: {
     titulo: "Solicitações",
     subtitulo: "Pedidos de equipamento, material, peça e autorização.",
+  },
+  acessos: {
+    titulo: "Controle de Acessos",
+    subtitulo: "Contas no Titan e no OMIE, equipamento de cada pessoa e desligamentos.",
   },
   usuarios: {
     titulo: "Usuários",
@@ -149,6 +154,8 @@ function AdminShell() {
               <DashboardView />
             ) : secaoAtiva === "inventario" ? (
               <InventarioView />
+            ) : secaoAtiva === "acessos" ? (
+              <ControleAcessosView />
             ) : secaoAtiva === "toners" ? (
               <TonersView />
             ) : secaoAtiva === "solicitacoes" ? (

@@ -5,8 +5,8 @@
 
 ## Estado agora
 
-- Versão **1.57.0** (29/12/2026) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, alinhada com `origin/main`. Deploys e E2E do GitHub verdes.
-- `npm test`: 463 passam. E2E local completo roda em ~8 min; a única falha era um seletor ambíguo do próprio teste da tela inicial, corrigido.
+- Versão **1.58.0** (29/12/2026, aba Controle de Acessos) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, alinhada com `origin/main`. Deploys e E2E do GitHub verdes.
+- `npm test`: 468 passam. E2E completo: 498 passam, 66 pulados. E2E local completo roda em ~8 min; a única falha era um seletor ambíguo do próprio teste da tela inicial, corrigido.
 - Nada sem commit neste repositório. Fora dele (raiz `Desenvolvimento/`, não é repositório): documento de infraestrutura para o gestor em `docs/infraestrutura/documentos/`.
 
 ## Feito nesta sessão
@@ -55,5 +55,5 @@
 ## Como retomar
 
 1. `/bom` e `git status`; confirmar que o site está 200 e `/admin/me` devolve os operadores.
-2. Trazer o plano da aba Controle de Acessos e completar os itens do inventário que o usuário responder (pendência 2).
+2. Carga inicial do Controle de Acessos (backup, prévia e ok do usuário antes de gravar) e completar os itens do inventário que o usuário responder (pendência 2).
 3. Depois, iniciar a etapa 1 do redesign mobile.
