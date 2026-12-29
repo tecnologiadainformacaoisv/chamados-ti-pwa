@@ -55,5 +55,5 @@
 ## Como retomar
 
 1. `/bom` e `git status`; confirmar que o site está 200 e `/admin/me` devolve os operadores.
-2. Carga inicial do Controle de Acessos (backup, prévia e ok do usuário antes de gravar) e completar os itens do inventário que o usuário responder (pendência 2).
+2. Controle de Acessos: 115 fichas gravadas em 29/12 e conferidas; 11 em "Revisar", para a TI tratar no Titan e no OMIE. Falta o fechamento (portfólio da raiz e aposentar o painel local depois de o usuário usar a aba). Completar os itens do inventário que o usuário responder (pendência 2).
 3. Depois, iniciar a etapa 1 do redesign mobile.
