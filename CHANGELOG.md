@@ -4,6 +4,12 @@ Todas as mudanças relevantes do Chamados de TI. Formato baseado em [Keep a Chan
 
 > Gerado em 22/12/2026 a partir das tags e dos commits (`feat`, `fix`, `refactor`, `perf`; `docs`, `chore` e `test` ficam de fora). A versão vive em `frontend/package.json` e nas tags `vX.Y.Z`. Daqui em diante, atualizar a cada versão.
 
+## [1.61.0] - 2026-12-30
+
+### Adicionado
+- Painel no celular: barra embaixo com Chamados, Painel e Mais, no lugar do menu lateral.
+- Painel no celular: tocar no chamado abre em tela cheia, com as ações embaixo. O "voltar" do aparelho fecha um nível de cada vez, sem sair do painel.
+
 ## [1.60.1] - 2026-12-30
 
 ### Corrigido

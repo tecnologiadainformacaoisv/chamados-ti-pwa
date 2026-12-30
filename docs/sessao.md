@@ -5,7 +5,7 @@
 
 ## Estado agora
 
-- Versão **1.60.1** (30/12/2026, correções de celular: menu fecha ao escolher e textos cortados) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, alinhada com `origin/main`. Deploys e E2E do GitHub verdes.
+- Versão **1.61.0** (30/12/2026, redesign do celular etapa 2: barra inferior e chamado em tela cheia) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, alinhada com `origin/main`. Deploys e E2E do GitHub verdes.
 - `npm test`: 473 passam. E2E completo: 502 passam, 66 pulados. E2E local completo roda em ~8 min; a única falha era um seletor ambíguo do próprio teste da tela inicial, corrigido.
 - Nada sem commit neste repositório. Fora dele (raiz `Desenvolvimento/`, não é repositório): documento de infraestrutura para o gestor em `docs/infraestrutura/documentos/`.
 
@@ -14,7 +14,7 @@
 - 29/12: **v1.59.0**, Inventário e Controle de Acessos com a mesma ficha de pessoa: seletor de quem usa, unidade, titular, contas institucionais, "Passar conta", listas fechadas de cargo e setor, atalhos entre as abas. 53 AnyDesk corrigidos em produção.
 - 30/12: reorganização **gravada** com o ok do usuário (109 fichas, 55 máquinas, backup antes); 6 pessoas seguem sem unidade.
 - 30/12: o usuário está conferindo as máquinas presencialmente, sem prazo, começando pelo Administrativo (1 feita), e edita direto no sistema pelo celular.
-- 30/12: **v1.60.0**, redesign do celular etapa 1. Falta a etapa 2. Sugestão da revisão ainda aberta: "Retomar" grava sem Desfazer.
+- 30/12: **v1.60.0**, redesign do celular etapa 1. Sugestão da revisão ainda aberta: "Retomar" grava sem Desfazer.
 
 - 29/12: **Inventário ampliado e publicado (v1.57.0)**: campos da planilha da TI, histórico por equipamento, tabela, filtros, CSV, AnyDesk e menu em grupos. Revisado por `revisor` e `ux-revisor`.
 - 29/12: planilha de controle baixada para `privado/inventario/` (raiz) e prévia da importação gerada por `scripts/importar.mjs` (sem `--gravar` só gera a prévia). **Importação feita em 29/12:** 58 itens gravados, total de 64 em produção (6 impressoras que já existiam, intactas), conferidos campo a campo. Backup em `privado/backups-chamados/`; ids gravados em `privado/inventario/`.
@@ -27,14 +27,14 @@
 - 29/12: Controle de Acessos entra como aba só para `admin`; AnyDesk é guardado (sem senha); abas de toner e cilindro da planilha não são importadas; a planilha para de ser atualizada depois da importação.
 - Gestor pediu a estrutura atual antes de assumir a parte de infraestrutura, para não ir longe demais e gerar retrabalho.
 - Inventário de TI entra no Chamados, usando o arquivo da pasta compartilhada da conta da TI no Drive; prioridade alta.
-- Redesign mobile do painel autorizado, em duas etapas, ainda não iniciado.
+- Redesign mobile do painel: as duas etapas estão no ar (v1.60.0 e v1.61.0).
 - Telefones: tirar do código público com rota pública para o número padrão do login (ver pendência 1). Ainda não executado.
 
 ## Pendências
 
 1. 🔴 **Telefones de WhatsApp** dos atendentes em `frontend/src/lib/constants.ts` (mapa por ID e número padrão), usados em `ticket-helpers.ts` (`waNumberForTask`) e `solicitante-setup.tsx` ("esqueci a senha", antes da sessão). Plano: tabela `operador_contato`, `POST /admin/operadores` aceitar o número, `/api/my-tasks` devolver, rota pública `GET /api/contato-ti` (com `X-App-Secret`) para o login, front com mapa mutável. Semear os números no D1 por `curl`, sem gravar no repositório. Versão `fix:` 1.56.4, CHANGELOG, revisor, E2E. O front antigo da raiz (`js/`, `index.html`) fica para a fase 4. Quem age: Claude, com o ok do usuário.
 2. 🟡 **Inventário, conferir na tela:** o usuário ainda precisa dizer se as 9 impressoras locadas da planilha existem (ficaram de fora), a série do servidor, o tipo de 1 item que entrou como "Outro" e os 2 responsáveis sem e-mail. Também: busca digitável no seletor de pessoas (sugestão do `ux-revisor`) e, mais tarde, juntar Usuários à ficha (mexe no login).
-3. 🟡 **Redesign mobile:** etapa 1 (etiquetas de situação com contagem, cartão com ação larga; `fila-atendimento.tsx`, `gestao-view.tsx`, `AdminApp.tsx`, `filters-bar.tsx`), etapa 2 (barra inferior e tela de detalhe). Ícone do app instalado trocado pelo emblema. Do revisor: "Limpar" só dentro do painel de filtros no celular; `aria-controls` aponta para id inexistente. Verificar com Playwright em viewport de celular, lint, build, E2E e `ux-revisor`. Versão `feat:` (MINOR).
+3. 🟡 **Redesign mobile:** etapas 1 e 2 no ar; falta o retorno do usuário no aparelho. Em aberto: "Retomar" sem Desfazer; o "voltar" nos demais diálogos (alerta de chamado novo, paleta, outras seções) ainda sai do painel; no "Gerenciar", voltar descarta o texto não salvo, como o Escape no computador.
 4. 🟡 Entregar o PDF ao gestor (decisão do usuário) e ajustar a frase dos telefones se a pendência 1 sair antes.
 5. 🟡 Agente de toners permanente e IP fixo nas impressoras.
 6. 💡 `garantirNomesOperadores` ainda roda antes do `isStaff` em `handleAdminRegistrarRecarga` e `handleAdminMudarStatusSolicitacao`; falta teste de operador escrevendo nota com a tabela `operadores` vazia.

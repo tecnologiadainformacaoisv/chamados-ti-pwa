@@ -1,10 +1,11 @@
 import { useState } from "react"
-import { SETORES, SETOR_FIELD_ID, TIPOS, TIPO_FIELD_ID, SOLUCAO_FIELD_ID, OPERADORES, PRIORITY_MAP, optionName } from "@/lib/constants"
-import { getCF, isAtrasado, venceLogo, fmtDate, fmtMs, type Task } from "@/lib/api"
-import { ateQuando, numeroChamado } from "@/lib/ticket-helpers"
+import { SETORES, SETOR_FIELD_ID, TIPOS, TIPO_FIELD_ID, SOLUCAO_FIELD_ID, PRIORITY_MAP, optionName } from "@/lib/constants"
+import { getCF, type Task } from "@/lib/api"
+import { numeroChamado } from "@/lib/ticket-helpers"
 import { AnexoTag } from "@/components/anexo-tag"
 import { useAgora } from "@/hooks/use-agora"
-import { COR_PRIO, FONTE, INK, LINE, MUTED, NAVY, NORMAL, URGENT } from "@/lib/mvp-visual"
+import { atendenteDe, quando } from "@/lib/fila-textos"
+import { COR_PRIO, FONTE, INK, LINE, MUTED, NAVY, NORMAL } from "@/lib/mvp-visual"
 
 // Fila de atendimento (pedido do usuário, 2026-10-19: "gostaria deste tipo de lista", do protótipo):
 // uma linha por chamado, faixa colorida da prioridade, título, quem/setor/tipo, atendente, prazo em
@@ -16,23 +17,6 @@ const BTN =
   "min-h-9 cursor-pointer rounded-[5px] border px-3.5 py-1.5 font-bold transition-colors duration-100 active:translate-y-px active:brightness-95 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#0A3D62]"
 const HORA = { timeZone: "America/Fortaleza", hour: "2-digit", minute: "2-digit" } as const
 
-function atendenteDe(t: Task): string {
-  const a = t.assignees?.[0]
-  if (!a) return "Sem atendente"
-  return OPERADORES[String(a.id)] || a.username || `#${a.id}`
-}
-
-function quando(t: Task): { texto: string; cor: string; peso: number } {
-  const st = (t.status?.status || "").toLowerCase()
-  if (st === "encerrado") return { texto: `encerrado ${fmtDate(t.date_closed)}`, cor: MUTED, peso: 500 }
-  if (st === "pendente") return { texto: "em espera, prazo pausado", cor: MUTED, peso: 500 }
-  if (!t.due_date || !Number.isFinite(Number(t.due_date))) return { texto: "sem prazo definido", cor: MUTED, peso: 500 }
-  const due = Number(t.due_date)
-  if (isAtrasado(t)) return { texto: `atrasado ${fmtMs(Date.now() - due) ?? "agora"}`, cor: URGENT, peso: 700 }
-  if (venceLogo(t, 15)) return { texto: `vence em ${Math.max(1, Math.round((due - Date.now()) / 60_000))} min`, cor: "#9A5A00", peso: 700 }
-  return { texto: ateQuando(due), cor: INK, peso: 700 }
-}
-
 export function FilaAtendimento({
   tasks,
   focoId,
@@ -41,6 +25,7 @@ export function FilaAtendimento({
   onAceitar,
   onEncerrar,
   onRetomar,
+  onAbrir,
 }: {
   tasks: Task[]
   focoId: string | null
@@ -49,6 +34,8 @@ export function FilaAtendimento({
   onAceitar: (task: Task) => void
   onEncerrar: (task: Task) => void
   onRetomar: (task: Task) => void
+  /** No celular, tocar no cartão abre o chamado em tela cheia em vez de expandir a linha. */
+  onAbrir?: (task: Task) => void
 }) {
   const [mostrarEncerrados, setMostrarEncerrados] = useState(false)
   const [aberto, setAberto] = useState<string | null>(null)
@@ -84,7 +71,7 @@ export function FilaAtendimento({
             const tipo = TIPOS.find((x) => x.orderindex === Number(getCF(t, TIPO_FIELD_ID)))?.name ?? ""
             const prioLabel = PRIORITY_MAP[prio]?.label ?? ""
             const foco = focoId === t.id
-            const expandido = aberto === t.id
+            const expandido = !onAbrir && aberto === t.id
             const solucao = String(getCF(t, SOLUCAO_FIELD_ID) ?? "").trim()
             const descricao = (t.text_content || t.description || "").toString().trim()
             const acao =
@@ -102,6 +89,7 @@ export function FilaAtendimento({
                 aria-current={foco ? "true" : undefined}
                 onClick={() => {
                   onFoco(t.id)
+                  if (onAbrir) return onAbrir(t)
                   setAberto((a) => (a === t.id ? null : t.id))
                 }}
                 className="grid cursor-pointer grid-cols-[7px_minmax(0,1fr)] hover:bg-[var(--mvp-hover,#F6FAFD)] items-center gap-x-3 gap-y-1 border-b py-2.5 pr-3 last:border-b-0 max-md:overflow-hidden max-md:rounded-lg max-md:border max-md:py-0 max-md:shadow-sm max-md:last:border-b md:grid-cols-[7px_minmax(0,1fr)_auto]"
@@ -119,7 +107,7 @@ export function FilaAtendimento({
                   <p className="m-0 flex min-w-0 items-start font-bold" title={t.name}>
                     {numeroChamado(t) && <span className="mr-2 shrink-0 font-bold tabular-nums" style={{ color: MUTED }}>{numeroChamado(t)}</span>}
                     {/* botão de verdade: abre o resumo pelo teclado/leitor de tela (a linha toda continua clicável com o mouse) */}
-                    <button type="button" aria-expanded={expandido} className="line-clamp-3 min-w-0 cursor-pointer text-left font-bold break-words md:line-clamp-1 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#0A3D62]">
+                    <button type="button" aria-expanded={onAbrir ? undefined : expandido} aria-haspopup={onAbrir ? "dialog" : undefined} className="line-clamp-3 min-w-0 cursor-pointer text-left font-bold break-words md:line-clamp-1 focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#0A3D62]">
                       {t.name || "(sem título)"}
                     </button>
                     <AnexoTag task={t} />

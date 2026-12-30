@@ -97,7 +97,8 @@ test.describe("Gestão — fila de atendimento", () => {
     expect(await botao.evaluate((el) => getComputedStyle(el).cursor)).toBe("pointer")
   })
 
-  test("clicar na linha abre o resumo e Gerenciar abre o modal completo", async ({ page }) => {
+  test("clicar na linha abre o resumo e Gerenciar abre o modal completo", async ({ page }, info) => {
+    test.skip(info.project.name === "mobile", "no celular o toque abre a tela do chamado (admin-celular.spec.ts)")
     await abrirFila(page, [makeTask({ id: "d1", name: "Mouse quebrado", description: "O mouse parou de clicar.", text_content: "O mouse parou de clicar.", status: { status: "aberto" } })])
     const fila = page.getByRole("region", { name: "Fila de atendimento" })
     await fila.locator('[data-task-id="d1"]').getByText("Mouse quebrado").click()

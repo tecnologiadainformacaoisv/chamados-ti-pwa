@@ -131,7 +131,7 @@ test.describe("Computador não muda e o título aparece", () => {
   test("título comprido continua visível na linha, depois do número", async ({ page }) => {
     await mockAdminRoutes(page, { tasks: [makeTask({ id: "l1", name: LONGO, numero: 142, status: { status: "aberto" } })] })
     await gotoAdminLoggedIn(page, undefined, false, "fila")
-    const titulo = page.locator('[data-task-id="l1"] button[aria-expanded]')
+    const titulo = page.locator('[data-task-id="l1"] p button')
     await expect(titulo).toBeVisible()
     const caixa = await titulo.boundingBox()
     const linha = await page.locator('[data-task-id="l1"]').boundingBox()

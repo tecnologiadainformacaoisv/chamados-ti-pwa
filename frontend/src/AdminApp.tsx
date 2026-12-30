@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { SidebarProvider, SidebarInset } from "@/components/ui/sidebar"
 import { AppSidebar, type Secao } from "@/components/app-sidebar"
 import { AppHeader } from "@/components/app-header"
+import { BarraInferior } from "@/components/barra-inferior"
+import { useIsMobile } from "@/hooks/use-mobile"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { AdminAuthProvider, useAdminAuth } from "@/hooks/use-admin-auth"
 import { GateScreen } from "@/components/gate-screen"
@@ -70,6 +72,7 @@ function AdminShell() {
   const [alvo, setAlvo] = useState<string>()
   const irPara = (secao: Secao, id?: string) => { setAlvo(id); setSecaoAtiva(secao) }
   const meta = SECAO_META[secaoAtiva]
+  const isMobile = useIsMobile()
   const { secret, logout, role } = useAdminAuth()
 
   // Alerta de chamado novo (2026-08-13) — montado uma vez só aqui, no shell que fica
@@ -139,7 +142,7 @@ function AdminShell() {
               ter outro <main> aninhado aqui dentro é semanticamente inválido em
               HTML (landmark não deveria aninhar), embora não afetasse nada
               funcionalmente. */}
-          <div className="min-w-0 flex-1 space-y-6 bg-muted/30 p-6">
+          <div className="min-w-0 flex-1 space-y-6 bg-muted/30 p-6 max-md:pb-24">
             <AdminNotifBanner secret={secret} />
             {/* Gestão abre direto na linha do dia, sem título (pedido do usuário, 2026-10-19): o h1 fica só pra leitor de tela. */}
             {secaoAtiva === "gestao" ? (
@@ -168,6 +171,7 @@ function AdminShell() {
             )}
           </div>
         </SidebarInset>
+        {isMobile && <BarraInferior secaoAtiva={secaoAtiva} onSecaoChange={(s) => irPara(s)} />}
       </SidebarProvider>
       <NovoChamadoAlert fila={fila} onFechar={removerDaFila} />
     </TooltipProvider>

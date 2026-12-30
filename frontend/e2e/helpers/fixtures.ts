@@ -214,23 +214,18 @@ export async function gotoAdminLoggedIn(page: Page, secret = ADMIN_SECRET, linha
   await page.goto("/admin.html")
 }
 
-/** Abre uma seção da sidebar do admin (Gestão/Dashboard/Usuários) — em viewport
- * mobile (<768px, ver use-mobile.ts) a sidebar vira um Sheet escondido por padrão,
- * então precisa abrir o trigger antes do item de nav ficar clicável; em desktop ela
- * já está lá (só em modo ícone, mas presente), o trigger não existe/não faz efeito. */
+/** Abre uma seção do painel. No computador, pelo menu lateral; no celular (<768px, ver
+ * use-mobile.ts), pela barra de baixo: "Chamados", "Painel" ou um item dentro de "Mais". */
 export async function abrirSecaoAdmin(page: Page, nome: "Gestão" | "Dashboard" | "Inventário" | "Toners" | "Solicitações" | "Usuários" | "Controle de Acessos") {
-  const item = page.getByRole("button", { name: nome })
-  const eraMobile = !(await item.isVisible().catch(() => false))
-  if (eraMobile) {
-    await page.locator('[data-slot="sidebar-trigger"]').click()
+  if ((page.viewportSize()?.width ?? 1280) >= 768) {
+    await page.getByRole("button", { name: nome }).click()
+    return
   }
-  await item.click()
-  // No mobile a sidebar é um Sheet por cima do conteúdo (ver use-mobile.ts, breakpoint
-  // 768px) — escolher a seção não fecha ele sozinho, ficando cobrindo o resto da tela
-  // (formulário/tabela por baixo ficam inalcançáveis pro clique). Escape fecha o Sheet
-  // (comportamento padrão do Radix Dialog por baixo dele); não faz nada em desktop
-  // (sidebar lá não é um overlay, não tem o que fechar).
-  if (eraMobile) await page.keyboard.press("Escape")
+  const barra = page.getByRole("navigation", { name: "Navegação principal" })
+  if (nome === "Gestão") return barra.getByRole("button", { name: "Chamados" }).click()
+  if (nome === "Dashboard") return barra.getByRole("button", { name: "Painel" }).click()
+  await barra.getByRole("button", { name: /^Mais/ }).click()
+  await page.getByRole("dialog", { name: "Mais" }).getByRole("button", { name: nome }).click()
 }
 
 /** No celular os filtros, o CSV e o modo de visualização ficam atrás de "Filtros"; no computador não faz nada. */

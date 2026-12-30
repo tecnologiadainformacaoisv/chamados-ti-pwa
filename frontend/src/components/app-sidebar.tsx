@@ -11,7 +11,6 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  useSidebar,
 } from "@/components/ui/sidebar"
 import { useAdminAuth } from "@/hooks/use-admin-auth"
 import { useSolicitacoesPendentes } from "@/hooks/use-solicitacoes-pendentes"
@@ -50,6 +49,17 @@ const NAV_GRUPOS: { titulo: string; itens: NavItem[] }[] = [
   ] },
 ]
 
+/** Seções que o papel de quem entrou pode ver; usado pelo menu lateral e pela barra do celular. */
+// eslint-disable-next-line react-refresh/only-export-components -- hook ao lado da lista que ele filtra
+export function useNavGrupos() {
+  // Usuários e Controle de Acessos são só do admin; o operador não vê as seções.
+  const { role } = useAdminAuth()
+  const { pendentes: solicitacoesPendentes, ativo: solicitacoesAtivo } = useSolicitacoesPendentes()
+  const visivel = (item: NavItem) => ((item.id !== "usuarios" && item.id !== "acessos") || role === "admin") && (item.id !== "solicitacoes" || solicitacoesAtivo)
+  const grupos = NAV_GRUPOS.map((g) => ({ ...g, itens: g.itens.filter(visivel) })).filter((g) => g.itens.length > 0)
+  return { grupos, solicitacoesPendentes }
+}
+
 // Espelha a mesma sidebar (navy, Gestão/Dashboard) que já existe em admin.html —
 // Fase F1 do roadmap de modernização: só o shell visual, sem dados/rotas ainda.
 export function AppSidebar({
@@ -67,12 +77,7 @@ export function AppSidebar({
   onMouseEnter?: () => void
   onMouseLeave?: () => void
 }) {
-  // Usuários e Controle de Acessos são só do admin; o operador não vê as seções.
-  const { role } = useAdminAuth()
-  const { setOpenMobile } = useSidebar() // no celular o menu cobre a tela: escolher já fecha
-  const { pendentes: solicitacoesPendentes, ativo: solicitacoesAtivo } = useSolicitacoesPendentes()
-  const visivel = (item: NavItem) => ((item.id !== "usuarios" && item.id !== "acessos") || role === "admin") && (item.id !== "solicitacoes" || solicitacoesAtivo)
-  const grupos = NAV_GRUPOS.map((g) => ({ ...g, itens: g.itens.filter(visivel) })).filter((g) => g.itens.length > 0)
+  const { grupos, solicitacoesPendentes } = useNavGrupos()
   return (
     <Sidebar
       collapsible="icon"
@@ -122,7 +127,7 @@ export function AppSidebar({
                 <SidebarMenuItem key={item.id}>
                   <SidebarMenuButton
                     isActive={secaoAtiva === item.id}
-                    onClick={() => { onSecaoChange(item.id); setOpenMobile(false) }}
+                    onClick={() => onSecaoChange(item.id)}
                     tooltip={item.label}
                   >
                     <item.icon />

@@ -13,6 +13,8 @@ import { DesfazerAviso } from "@/components/desfazer-aviso"
 import { LinhaDoDia } from "@/components/linha-do-dia"
 import { AcoesPendentes, casaFiltro, ROTULO_FILTRO, type FiltroRapido } from "@/components/acoes-pendentes"
 import { FilaAtendimento } from "@/components/fila-atendimento"
+import { DetalheChamado } from "@/components/detalhe-chamado"
+import { useVoltarFecha } from "@/hooks/use-voltar-fecha"
 import { useDesfazer } from "@/hooks/use-desfazer"
 import { useAdminAuth } from "@/hooks/use-admin-auth"
 import { useIsMobile } from "@/hooks/use-mobile"
@@ -42,6 +44,7 @@ export function GestaoView() {
   const isMobile = useIsMobile()
   const modoVisao: ViewMode = isMobile && viewMode === "tabela" ? "fila" : viewMode
   const [selectedTask, setSelectedTask] = useState<Task | null>(null)
+  const [detalheId, setDetalheId] = useState<string | null>(null)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [bulkMessage, setBulkMessage] = useState<string | null>(null)
 
@@ -416,6 +419,30 @@ export function GestaoView() {
     },
   })
 
+  // Celular: chamado em tela cheia. "Gerenciar" e "Encerrar" abrem por cima dele, e o "voltar" do
+  // aparelho fecha um nível de cada vez. Enquanto salva, não fecha (o erro ficaria escondido).
+  const detalhe = isMobile ? (tasks.find((t) => t.id === detalheId) ?? null) : null
+  useVoltarFecha(isMobile && (!!detalhe || !!selectedTask || !!encerrarPendente), () => {
+    if (updateMutation.isPending || quickUpdateMutation.isPending) return true
+    if (selectedTask || encerrarPendente) {
+      setSelectedTask(null)
+      setSaveError(null)
+      setEncerrarPendente(null)
+      setEncerrarError(null)
+      return !!detalhe
+    }
+    setDetalheId(null)
+  })
+  // Chamado que saiu da lista não pode reabrir sozinho se voltar.
+  useEffect(() => {
+    if (detalheId && tasksQuery.data && !tasks.some((t) => t.id === detalheId)) setDetalheId(null)
+  }, [detalheId, tasks, tasksQuery.data])
+  // Aceitar e Retomar voltam para a lista, onde o "Desfazer" fica ao alcance.
+  const doDetalhe = (acao: (t: Task) => void) => (t: Task) => {
+    setDetalheId(null)
+    acao(t)
+  }
+
   if (mostrarInicio) {
     return (
       <TelaInicial
@@ -597,6 +624,7 @@ export function GestaoView() {
           onAceitar={aceitarComDesfazer}
           onEncerrar={(t) => pedirStatus(t.id, { status: "encerrado" })}
           onRetomar={retomarRapido}
+          onAbrir={isMobile ? (t) => { desfazer.enviar(); setDetalheId(t.id) } : undefined}
         />
       ) : modoVisao === "quadro" ? (
         <KanbanBoard
@@ -642,6 +670,15 @@ export function GestaoView() {
 
       <DesfazerAviso aviso={desfazer.aviso} onDesfazer={desfazer.desfazer} />
       <CommandPalette aberto={paletaAberta} onFechar={() => setPaletaAberta(false)} comandos={comandos} />
+
+      <DetalheChamado
+        task={detalhe}
+        onFechar={() => setDetalheId(null)}
+        onGerenciar={setSelectedTask}
+        onAceitar={doDetalhe(aceitarComDesfazer)}
+        onEncerrar={(t) => pedirStatus(t.id, { status: "encerrado" })}
+        onRetomar={doDetalhe(retomarRapido)}
+      />
 
       <TaskModal
         task={selectedTask}

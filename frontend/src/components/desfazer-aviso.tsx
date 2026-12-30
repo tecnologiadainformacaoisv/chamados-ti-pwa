@@ -26,7 +26,7 @@ export function DesfazerAviso({
         {aviso ? `${aviso.mensagem}. Tecla U ou o botão Desfazer cancela.` : ""}
       </div>
       {aviso && (
-        <div className="fixed bottom-6 left-1/2 z-50 flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-lg bg-foreground px-4 py-2.5 text-sm text-background shadow-lg">
+        <div className="fixed bottom-6 max-md:bottom-[calc(4.5rem+env(safe-area-inset-bottom))] left-1/2 z-50 flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-lg bg-foreground px-4 py-2.5 text-sm text-background shadow-lg">
           <span className="min-w-0 truncate">{aviso.mensagem}</span>
           <span className="tabular-nums text-background/70" aria-hidden="true">{seg}s</span>
           <button

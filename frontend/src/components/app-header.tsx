@@ -30,7 +30,7 @@ export function AppHeader({ countAberto, onVerAbertos }: { countAberto?: number;
     // gestao-view.tsx) saber exatamente onde grudar por baixo (top-16).
     <header className="bg-brand-gradient sticky top-0 z-20 flex h-16 shrink-0 items-center justify-between px-4 text-white shadow-[0_2px_12px_rgba(0,0,0,0.2)]">
       <div className="flex items-center gap-3">
-        <SidebarTrigger className="text-white hover:bg-white/10 hover:text-white" />
+        <SidebarTrigger className="max-md:hidden text-white hover:bg-white/10 hover:text-white" />
         {/* w-auto (não w-10): logo-isv.svg é um lockup largo (~3.3:1, ícone + texto
             "INSTITUTO SÃO VICENTE"), forçar largura quadrada esmaga o texto até
             ficar ilegível. brightness-0 invert (não só invert) — só invert()
