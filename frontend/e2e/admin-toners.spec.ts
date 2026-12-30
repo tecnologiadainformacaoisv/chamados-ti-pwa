@@ -23,6 +23,16 @@ async function abrir(page: import("@playwright/test").Page, lista = toners(), eq
 const linhas = (page: import("@playwright/test").Page) => page.locator("ul.divide-y > li")
 
 test.describe("Toners", () => {
+  test("no celular, escolher no menu lateral já fecha o menu", async ({ page, isMobile }) => {
+    test.skip(!isMobile, "o menu só cobre a tela no celular")
+    await mockAdminRoutes(page, { toners: toners(), equipamentos: [impressora] })
+    await gotoAdminLoggedIn(page)
+    await page.locator('[data-slot="sidebar-trigger"]').click()
+    await page.getByRole("button", { name: "Toners" }).click()
+    await expect(page.getByRole("dialog")).toHaveCount(0)
+    await expect(page.getByRole("heading", { name: "Toners" })).toHaveCount(1)
+  })
+
   test("mostra os cartões de situação e a lista começa pelo mais urgente", async ({ page }) => {
     await abrir(page)
     await expect(page.getByRole("button", { name: /Crítico/ })).toContainText("1")

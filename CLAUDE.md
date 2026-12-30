@@ -10,7 +10,7 @@
 
 Canal formal para o colaborador abrir e acompanhar chamados de suporte à TI, com prioridade e prazo (SLA) automáticos, e painel de gestão para a TI. Substitui o pedido informal por WhatsApp. Área: TI. Dono do sistema: TI. Responsável: responsável de TI.
 
-- **Produção:** v1.60.0 (30/12/2026) em `https://chamados.institutosaovicente.com.br/` (GitHub Pages por Actions). Painel da TI: `/admin.html` (PWA instalável, com contador de abertos no ícone).
+- **Produção:** v1.60.1 (30/12/2026) em `https://chamados.institutosaovicente.com.br/` (GitHub Pages por Actions). Painel da TI: `/admin.html` (PWA instalável, com contador de abertos no ícone).
 - **Stack:** front React + TypeScript + Vite (`frontend/`, build MPA com `index.html` do solicitante e `admin.html` da TI); back é um **Cloudflare Worker** (`push-worker.js`) com **D1** (chamados, solicitantes, eventos, equipamentos), **R2** (anexos) e **KV** (sessões, senhas, inscrições push). Push pelo Web Push (VAPID). O Worker não chama mais a ClickUp (desde 13/08/2026), e a ClickUp foi desvinculada em 22/12/2026 (ver Pendências).
 - **Repositório:** `tecnologiadainformacaoisv/chamados-ti-pwa` (**público**: nada de IP, série de equipamento, nome de pessoa ou chave), branch `main`.
 - **Estrutura:** `frontend/` (código de produção), `push-worker.js` + `wrangler.toml` (Worker), `d1/schema.sql`, `tests/` (4 suítes, `npm test` na raiz), `frontend/e2e/` (Playwright), `agente-toners/` (leitura diária de toners, roda no Windows), `docs/`. **Fora do padrão:** `index.html`, `admin.html`, `js/`, `css/`, `sw.js` e `manifest.json` na raiz são o front antigo, **retirado da produção em 12/08/2026** e mantido como caminho de rollback. Arquivar é a fase 4, em espera (ver Pendências).

@@ -270,7 +270,7 @@ Apagar tudo mesmo?`)
         <p className="py-12 text-center text-sm text-muted-foreground">Carregando…</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-border bg-card shadow-sm">
-          <table className="w-full text-sm">
+          <table className="w-full text-sm max-md:block max-md:[overflow-wrap:anywhere] max-md:[&_td]:max-w-full max-md:[&_tbody]:block max-md:[&_td]:block max-md:[&_td]:p-0 max-md:[&_thead]:hidden max-md:[&_tr]:flex max-md:[&_tr]:flex-col max-md:[&_tr]:items-start max-md:[&_tr]:gap-2 max-md:[&_tr]:p-3">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="px-3 py-2 font-medium">Nome</th>
@@ -341,9 +341,9 @@ Apagar tudo mesmo?`)
                         {registrou ? "Já acessou" : "Aguardando 1º acesso"}
                       </span>
                     </td>
-                    <td className="px-3 py-2 text-muted-foreground">{fmtDate(s.created_at)}</td>
+                    <td className="px-3 py-2 text-muted-foreground"><span className="text-xs md:hidden">Desde </span>{fmtDate(s.created_at)}</td>
                     <td className="px-3 py-2">
-                      <div className="flex justify-end gap-1.5">
+                      <div className="flex justify-end gap-1.5 max-md:flex-wrap max-md:justify-start">
                         {registrou && (
                           <Button
                             size="sm"

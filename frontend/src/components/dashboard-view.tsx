@@ -266,7 +266,7 @@ function FiltrosDash({
 
   return (
     <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-3 shadow-sm">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
         <Escolha rotulo="Atendente" valor={filtros.operador} opcoes={opcoes(operadores)} onChange={(v) => mudar("operador", v, true)} />
         <Escolha rotulo="Setor" valor={filtros.setor} opcoes={opcoes(SETORES)} onChange={(v) => mudar("setor", v, true)} />
         <Escolha rotulo="Tipo" valor={filtros.tipo} opcoes={opcoes(TIPOS)} onChange={(v) => mudar("tipo", v, true)} />

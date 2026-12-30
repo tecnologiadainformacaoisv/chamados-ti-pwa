@@ -247,7 +247,7 @@ export function InventarioView({ abrirId, onAbrirPessoa }: { abrirId?: string; o
           ) : !isMobile ? (
             <Tabela lista={visiveis} onAbrir={onAbrir} />
           ) : (
-            <ul className="grid gap-3">
+            <ul className="grid grid-cols-1 gap-3">
               {visiveis.map((e) => (
                 <li key={e.id}>
                   <CardEquipamento e={e} onAbrir={onAbrir} />
@@ -411,16 +411,16 @@ function CardEquipamento({ e, onAbrir }: { e: Equipamento; onAbrir?: (e: Equipam
         <Icone className="size-5 shrink-0 text-muted-foreground" aria-hidden />
         <div className="min-w-0">
           <p className="font-semibold">{EQUIP_TIPO_LABEL[e.tipo]}</p>
-          <p className="truncate text-sm text-primary">{[e.marca, e.modelo].filter(Boolean).join(" · ") || "Modelo não informado"}</p>
+          <p className="text-sm break-words text-primary">{[e.marca, e.modelo].filter(Boolean).join(" · ") || "Modelo não informado"}</p>
         </div>
       </div>
       {e.responsavel && <p className="text-sm">{e.responsavel}</p>}
-      <p className="min-w-0 truncate text-sm text-muted-foreground">
+      <p className="min-w-0 text-sm break-words text-muted-foreground">
         {ondeFica(e) || "Local não informado"}
       </p>
       <div className="flex flex-wrap items-center gap-1.5 text-xs">
         <span className="rounded-full border px-2 py-0.5">{e.origem === "locado" ? `Locado${e.fornecedor ? ` · ${e.fornecedor}` : ""}` : "Patrimônio"}</span>
-        {e.numero_serie && <span className="truncate text-muted-foreground">Série {e.numero_serie}</span>}
+        {e.numero_serie && <span className="min-w-0 break-all text-muted-foreground">Série {e.numero_serie}</span>}
         {e.ip && <span className="font-mono text-muted-foreground">{e.ip}</span>}
       </div>
       {reincidente(e) && (

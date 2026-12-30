@@ -5,7 +5,7 @@
 
 ## Estado agora
 
-- Versão **1.60.0** (30/12/2026, etapa 1 do redesign no celular) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, alinhada com `origin/main`. Deploys e E2E do GitHub verdes.
+- Versão **1.60.1** (30/12/2026, correções de celular: menu fecha ao escolher e textos cortados) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, alinhada com `origin/main`. Deploys e E2E do GitHub verdes.
 - `npm test`: 473 passam. E2E completo: 502 passam, 66 pulados. E2E local completo roda em ~8 min; a única falha era um seletor ambíguo do próprio teste da tela inicial, corrigido.
 - Nada sem commit neste repositório. Fora dele (raiz `Desenvolvimento/`, não é repositório): documento de infraestrutura para o gestor em `docs/infraestrutura/documentos/`.
 

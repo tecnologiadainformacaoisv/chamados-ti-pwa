@@ -99,11 +99,7 @@ export function TonersView() {
 
   return (
     <div className="flex flex-col gap-4">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold">Toners</h1>
-          <p className="text-sm text-muted-foreground">Quando trocar, antes de virar chamado</p>
-        </div>
+      <header className="flex justify-end">
         <div className="flex gap-2">
           <Button variant="outline" onClick={() => refetch()} disabled={isFetching}>
             <RefreshCw className={cn("size-4", isFetching && "animate-spin")} aria-hidden /> Atualizar
@@ -188,10 +184,10 @@ function LinhaToner({ t, c, registrando, onRecarga, onDesfazer, onEditar }: { t:
   const cor = c.situacao === "critico" ? "bg-red-600" : c.situacao === "atencao" ? "bg-amber-500" : "bg-emerald-600"
   return (
     <li className="flex flex-wrap items-center gap-3 p-3">
-      <Printer className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+      <Printer className="size-5 shrink-0 text-muted-foreground max-md:hidden" aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-base font-semibold">{lugarDe(t)}</p>
-        <p className="truncate text-sm text-muted-foreground">
+        <p className="text-base font-semibold break-words md:truncate">{lugarDe(t)}</p>
+        <p className="text-sm break-words md:truncate text-muted-foreground">
           {[
             [t.marca, t.modelo].filter(Boolean).join(" "),
             // o setor entra quando o título já é o local e eles dizem coisas diferentes
@@ -202,7 +198,7 @@ function LinhaToner({ t, c, registrando, onRecarga, onDesfazer, onEditar }: { t:
             .filter(Boolean)
             .join(" · ")}
         </p>
-        <p className="truncate text-xs text-muted-foreground">
+        <p className="text-xs break-words md:truncate text-muted-foreground">
           Cartucho {TONER_COR_LABEL[t.cor].toLowerCase()} · cód. {t.codigo}
         </p>
         {pct != null && (
@@ -216,9 +212,9 @@ function LinhaToner({ t, c, registrando, onRecarga, onDesfazer, onEditar }: { t:
           <p className="mt-1 text-xs text-amber-800 dark:text-amber-300">Última leitura {haQuanto(c.lidoEm)}: desatualizada, valendo o ciclo das recargas</p>
         ) : null}
       </div>
-      <div className="text-right text-sm">
+      <div className="text-right text-sm max-md:order-first max-md:flex max-md:w-full max-md:items-center max-md:justify-between max-md:gap-2">
         <span className={cn("rounded-full border px-2 py-0.5 text-xs font-medium", s.cor)}>{s.rotulo}</span>
-        <p className="mt-1 text-xs text-muted-foreground">
+        <p className="mt-1 text-xs text-muted-foreground max-md:mt-0">
           {c.porLeitura
             ? s.dica
             : c.diasRestantes == null
@@ -228,7 +224,7 @@ function LinhaToner({ t, c, registrando, onRecarga, onDesfazer, onEditar }: { t:
                 : `faltam ~${fmtDias(c.diasRestantes)}`}
         </p>
       </div>
-      <div className="flex flex-wrap justify-end gap-1.5">
+      <div className="flex flex-wrap justify-end gap-1.5 max-md:w-full max-md:justify-start max-md:[&_button]:min-h-11">
         <Button size="sm" variant="outline" onClick={onRecarga} disabled={registrando}>
           {registrando ? "Registrando…" : "Registrar recarga"}
         </Button>

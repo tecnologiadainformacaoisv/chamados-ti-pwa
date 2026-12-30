@@ -11,6 +11,7 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar"
 import { useAdminAuth } from "@/hooks/use-admin-auth"
 import { useSolicitacoesPendentes } from "@/hooks/use-solicitacoes-pendentes"
@@ -68,6 +69,7 @@ export function AppSidebar({
 }) {
   // Usuários e Controle de Acessos são só do admin; o operador não vê as seções.
   const { role } = useAdminAuth()
+  const { setOpenMobile } = useSidebar() // no celular o menu cobre a tela: escolher já fecha
   const { pendentes: solicitacoesPendentes, ativo: solicitacoesAtivo } = useSolicitacoesPendentes()
   const visivel = (item: NavItem) => ((item.id !== "usuarios" && item.id !== "acessos") || role === "admin") && (item.id !== "solicitacoes" || solicitacoesAtivo)
   const grupos = NAV_GRUPOS.map((g) => ({ ...g, itens: g.itens.filter(visivel) })).filter((g) => g.itens.length > 0)
@@ -120,7 +122,7 @@ export function AppSidebar({
                 <SidebarMenuItem key={item.id}>
                   <SidebarMenuButton
                     isActive={secaoAtiva === item.id}
-                    onClick={() => onSecaoChange(item.id)}
+                    onClick={() => { onSecaoChange(item.id); setOpenMobile(false) }}
                     tooltip={item.label}
                   >
                     <item.icon />

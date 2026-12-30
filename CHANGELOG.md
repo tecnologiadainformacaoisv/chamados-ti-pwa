@@ -4,6 +4,13 @@ Todas as mudanças relevantes do Chamados de TI. Formato baseado em [Keep a Chan
 
 > Gerado em 22/12/2026 a partir das tags e dos commits (`feat`, `fix`, `refactor`, `perf`; `docs`, `chore` e `test` ficam de fora). A versão vive em `frontend/package.json` e nas tags `vX.Y.Z`. Daqui em diante, atualizar a cada versão.
 
+## [1.60.1] - 2026-12-30
+
+### Corrigido
+- no celular, o menu lateral fecha ao escolher a seção
+- no celular, textos cortados ou fora da tela em Inventário, Toners, Usuários e nos filtros do Dashboard
+- título repetido na tela de Toners
+
 ## [1.60.0] - 2026-12-30
 
 ### Alterado

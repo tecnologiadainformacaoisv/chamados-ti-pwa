@@ -48,7 +48,7 @@ const SECAO_META: Record<Secao, { titulo: string; subtitulo: string }> = {
   },
   toners: {
     titulo: "Toners",
-    subtitulo: "Suprimentos do parque de impressão.",
+    subtitulo: "Quando trocar, antes de virar chamado.",
   },
   solicitacoes: {
     titulo: "Solicitações",
