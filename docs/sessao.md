@@ -1,18 +1,20 @@
-# Sessão de 2026-12-29
+# Sessão de 2026-12-30
 
 > Sobrescreva a cada sessão; o histórico fica no Git.
 > Repositório público: nada de nome de pessoa, e-mail, telefone, IP ou chave. Use papéis.
 
 ## Estado agora
 
-- Versão **1.59.0** (29/12/2026, máquinas ligadas às fichas de pessoa) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, alinhada com `origin/main`. Deploys e E2E do GitHub verdes.
+- Versão **1.60.0** (30/12/2026, etapa 1 do redesign no celular) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, alinhada com `origin/main`. Deploys e E2E do GitHub verdes.
 - `npm test`: 473 passam. E2E completo: 502 passam, 66 pulados. E2E local completo roda em ~8 min; a única falha era um seletor ambíguo do próprio teste da tela inicial, corrigido.
 - Nada sem commit neste repositório. Fora dele (raiz `Desenvolvimento/`, não é repositório): documento de infraestrutura para o gestor em `docs/infraestrutura/documentos/`.
 
 ## Feito nesta sessão
 
 - 29/12: **v1.59.0**, Inventário e Controle de Acessos com a mesma ficha de pessoa: seletor de quem usa, unidade, titular, contas institucionais, "Passar conta", listas fechadas de cargo e setor, atalhos entre as abas. 53 AnyDesk corrigidos em produção.
-- 29/12: **prévia da reorganização dos dados pronta, NÃO gravada** (109 fichas, 56 máquinas): `privado/acessos/previa-reorganizacao.csv`; script `privado/acessos/scripts/reorganizar.mjs` (`--gravar` só com o ok do usuário; faz backup antes).
+- 30/12: reorganização **gravada** com o ok do usuário (109 fichas, 55 máquinas, backup antes); 6 pessoas seguem sem unidade.
+- 30/12: o usuário está conferindo as máquinas presencialmente, sem prazo, começando pelo Administrativo (1 feita), e edita direto no sistema pelo celular.
+- 30/12: **v1.60.0**, redesign do celular etapa 1. Falta a etapa 2. Sugestão da revisão ainda aberta: "Retomar" grava sem Desfazer.
 
 - 29/12: **Inventário ampliado e publicado (v1.57.0)**: campos da planilha da TI, histórico por equipamento, tabela, filtros, CSV, AnyDesk e menu em grupos. Revisado por `revisor` e `ux-revisor`.
 - 29/12: planilha de controle baixada para `privado/inventario/` (raiz) e prévia da importação gerada por `scripts/importar.mjs` (sem `--gravar` só gera a prévia). **Importação feita em 29/12:** 58 itens gravados, total de 64 em produção (6 impressoras que já existiam, intactas), conferidos campo a campo. Backup em `privado/backups-chamados/`; ids gravados em `privado/inventario/`.

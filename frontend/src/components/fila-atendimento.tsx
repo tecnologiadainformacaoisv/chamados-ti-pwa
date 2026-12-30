@@ -74,7 +74,7 @@ export function FilaAtendimento({
           Quando alguém abrir um chamado, ele aparece aqui.
         </div>
       ) : (
-        <ol className="m-0 list-none overflow-hidden rounded-md border bg-[var(--mvp-surface,#fff)] p-0" style={{ borderColor: LINE }}>
+        <ol className="m-0 list-none overflow-hidden rounded-md border bg-[var(--mvp-surface,#fff)] p-0 max-md:flex max-md:flex-col max-md:gap-2.5 max-md:overflow-visible max-md:border-0 max-md:bg-transparent" style={{ borderColor: LINE }}>
           {lista.map((t) => {
             const st = (t.status?.status || "").toLowerCase()
             const prio = String(t.priority?.priority ?? "").toLowerCase()
@@ -104,7 +104,7 @@ export function FilaAtendimento({
                   onFoco(t.id)
                   setAberto((a) => (a === t.id ? null : t.id))
                 }}
-                className="grid cursor-pointer grid-cols-[7px_minmax(0,1fr)] hover:bg-[var(--mvp-hover,#F6FAFD)] items-center gap-x-3 gap-y-1 border-b py-2.5 pr-3 last:border-b-0 md:grid-cols-[7px_minmax(0,1fr)_auto]"
+                className="grid cursor-pointer grid-cols-[7px_minmax(0,1fr)] hover:bg-[var(--mvp-hover,#F6FAFD)] items-center gap-x-3 gap-y-1 border-b py-2.5 pr-3 last:border-b-0 max-md:overflow-hidden max-md:rounded-lg max-md:border max-md:py-0 max-md:shadow-sm max-md:last:border-b md:grid-cols-[7px_minmax(0,1fr)_auto]"
                 style={{
                   borderColor: LINE,
                   background: foco ? "var(--mvp-hover, #F6FAFD)" : "var(--mvp-surface, #fff)",
@@ -112,8 +112,8 @@ export function FilaAtendimento({
                   outlineOffset: foco ? -3 : undefined,
                 }}
               >
-                <span className="self-stretch" style={{ background: cor }} aria-hidden="true" />
-                <div className="min-w-0">
+                <span className="self-stretch max-md:row-span-3" style={{ background: cor }} aria-hidden="true" />
+                <div className="min-w-0 max-md:pt-3">
                   {/* O título é o problema em si: no celular quebra em até 3 linhas. Antes, um título comprido
                       sumia inteiro (botão que não quebra dentro de texto cortado) e sobrava só o número. */}
                   <p className="m-0 flex min-w-0 items-start font-bold" title={t.name}>
@@ -131,7 +131,7 @@ export function FilaAtendimento({
                     {prioLabel && <span>{prioLabel}</span>}
                   </p>
                 </div>
-                <div className="col-start-2 flex flex-wrap items-center justify-end gap-3 md:col-start-3">
+                <div className="col-start-2 flex flex-wrap items-center justify-end gap-3 max-md:justify-between max-md:pb-3 md:col-start-3">
                   <span className="rounded-full border px-2.5 py-0.5 text-[0.88rem] font-bold" style={{ borderColor: LINE, background: "var(--mvp-chip, #F4F7F9)" }} title="Atendente">
                     {atendenteDe(t)}
                   </span>
@@ -144,17 +144,17 @@ export function FilaAtendimento({
                         e.stopPropagation()
                         acao.fn(t)
                       }}
-                      className={`${BTN} ${acao.cheio ? "bg-[var(--mvp-navy-solid,#0A3D62)] text-white hover:bg-[var(--mvp-navy-solid-hover,#0F5282)]" : "bg-[var(--mvp-surface,#fff)] text-[var(--mvp-navy,#0A3D62)] hover:bg-[var(--mvp-hover2,#E8F0F6)]"}`}
+                      className={`${BTN} max-md:min-h-12 max-md:w-full max-md:text-base ${acao.cheio ? "bg-[var(--mvp-navy-solid,#0A3D62)] text-white hover:bg-[var(--mvp-navy-solid-hover,#0F5282)]" : "bg-[var(--mvp-surface,#fff)] text-[var(--mvp-navy,#0A3D62)] hover:bg-[var(--mvp-hover2,#E8F0F6)]"}`}
                       style={{ borderColor: NAVY }}
                     >
                       {acao.rotulo}
                     </button>
                   ) : (
-                    <span className="inline-block w-[1px]" />
+                    <span className="inline-block w-[1px] max-md:hidden" />
                   )}
                 </div>
                 {expandido && (
-                  <div className="col-span-2 grid cursor-default gap-2.5 pt-1 pb-3 pl-0 md:col-span-3" style={{ paddingLeft: 19 }} onClick={(e) => e.stopPropagation()}>
+                  <div className="col-span-2 max-md:col-span-1 max-md:col-start-2 grid cursor-default gap-2.5 pt-1 pb-3 md:col-span-3 md:pl-[19px]" onClick={(e) => e.stopPropagation()}>
                     <p className="m-0 max-w-[70ch] break-words">{descricao || "(sem descrição)"}</p>
                     {solucao && (
                       <p className="m-0 max-w-[70ch] break-words">

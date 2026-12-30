@@ -31,7 +31,8 @@ test.describe("Tela inicial (celular)", () => {
     const fila = page.getByRole("region", { name: "Fila de atendimento" })
     await expect(fila).toContainText("Aguardando fornecedor")
     await expect(fila).not.toContainText("Sem internet")
-    await page.getByRole("button", { name: "Remover filtro: Em espera" }).click()
+    await expect(page.getByRole("button", { name: "Em espera 1" })).toHaveAttribute("aria-pressed", "true")
+    await page.getByRole("button", { name: /^Todos/ }).click()
     await expect(fila).toContainText("Sem internet")
     await expect(page.getByRole("region", { name: "Ações pendentes" })).toHaveCount(0)
   })
@@ -41,7 +42,7 @@ test.describe("Tela inicial (celular)", () => {
     await page.setViewportSize({ width: 360, height: 800 })
     await abrir(page)
     for (const [botao, etiqueta] of [
-      ["2 aguardando aceite", "Aguardando aceite"],
+      ["2 aguardando aceite", "Aguardando"],
       ["1 passaram do prazo", "Atrasados"],
       ["1 em atendimento", "Em atendimento"],
       ["1 em espera", "Em espera"],
@@ -50,7 +51,9 @@ test.describe("Tela inicial (celular)", () => {
       await page.reload()
       await page.getByRole("button", { name: botao }).click()
       await expect(page.getByRole("region", { name: "Fila de atendimento" })).toBeVisible()
-      if (etiqueta !== "Atrasados") await expect(page.getByRole("button", { name: `Remover filtro: ${etiqueta}` })).toBeInViewport({ ratio: 1 })
+      const marcada = page.getByRole("group", { name: "Filtros rápidos" }).getByRole("button", { pressed: true })
+      await expect(marcada).toContainText(etiqueta)
+      await expect(marcada).toBeInViewport({ ratio: 1 })
       const sobra = await page.evaluate(() =>
         Math.max(...[...document.querySelectorAll('main button, main [role="group"]')].filter((e) => (e as HTMLElement).offsetParent).map((e) => e.getBoundingClientRect().right)) - window.innerWidth,
       )

@@ -13,7 +13,7 @@ test.describe("Gestão — Quadro (Kanban)", () => {
     await mockAdminRoutes(page, { tasks })
     await gotoAdminLoggedIn(page)
     await expect(page.getByText("Aberto 1")).toBeVisible()
-    await expect(page.getByText("Atendimento 1")).toBeVisible()
+    await expect(page.getByText("Atendimento 1", { exact: true })).toBeVisible()
     await expect(page.getByText("Pendente 1")).toBeVisible()
     await expect(page.getByText("Encerrado 1")).toBeVisible()
   })

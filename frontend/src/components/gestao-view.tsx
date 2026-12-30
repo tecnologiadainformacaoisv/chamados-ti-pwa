@@ -139,19 +139,21 @@ export function GestaoView() {
     const id = setInterval(() => setTick((t) => t + 1), 60_000)
     return () => clearInterval(id)
   }, [])
-  const lastVisible = useMemo(() => {
+  const buscados = useMemo(() => {
     const term = busca.trim().toLowerCase()
     // A busca olha o título E o nome de quem abriu (achado de UX 2026-10-16: "achar o chamado
     // da Fulana" só funcionava pelo filtro de Solicitante, a busca ignorava o nome).
-    const filtrados = term
+    return term
       ? tasks.filter((t) => (t.name || "").toLowerCase().includes(term) || (t.solicitante || "").toLowerCase().includes(term) || bateNumero(t, term))
       : tasks
+  }, [tasks, busca])
+  const lastVisible = useMemo(() => {
     // Filtros rápidos ("o que preciso atender agora"): só chamados em andamento, que são os que têm
     // prazo correndo — pendente tem o SLA pausado e encerrado já acabou.
     const agora = Date.now()
     const rapidos = rapido === "todos"
-      ? filtrados
-      : filtrados.filter((t) => {
+      ? buscados
+      : buscados.filter((t) => {
           if (rapido === "aguardando" || rapido === "atendimento" || rapido === "espera") return casaFiltroInicial(rapido, t)
           if (rapido !== "hora") return casaFiltro(rapido, t, agora)
           const st = (t.status?.status || "").toLowerCase()
@@ -160,7 +162,7 @@ export function GestaoView() {
         })
     return [...rapidos].sort(compararUrgencia)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `tick` só força a reordenação por tempo
-  }, [tasks, busca, rapido, tick])
+  }, [buscados, rapido, tick])
 
   const updateMutation = useMutation({
     mutationFn: (body: UpdatePayload) => {
@@ -456,6 +458,14 @@ export function GestaoView() {
     </div>
   )
 
+  // Celular: as situações viram etiquetas com a contagem (mesmas regras da tela inicial).
+  const etiquetas = ([["todos", "Todos"], ["atrasados", "Atrasados"], ["aguardando", "Aguardando"], ["atendimento", "Em atendimento"], ["espera", "Em espera"]] as const).map(([chave, rotulo]) => ({
+    chave,
+    rotulo,
+    n: buscados.filter((t) => (chave === "todos" ? (t.status?.status || "").toLowerCase() !== "encerrado" : chave === "atrasados" ? casaFiltro("atrasados", t) : casaFiltroInicial(chave, t))).length,
+  }))
+  const filtroForaDasEtiquetas = !etiquetas.some((e) => e.chave === rapido)
+
   return (
     <div className="flex flex-col gap-4">
       {/* Bloco fixo (2026-09-15, pedido do usuário: "a parte de cima fixa e
@@ -493,6 +503,20 @@ export function GestaoView() {
           compacto={isMobile}
           extras={acoesDaLista}
         />
+        {isMobile ? (
+          <div className="flex flex-wrap gap-2" role="group" aria-label="Filtros rápidos">
+            {etiquetas.map((e) => (
+              <Button key={e.chave} variant={rapido === e.chave ? "default" : "outline"} className="min-h-11 flex-auto gap-1.5 rounded-full px-2.5" aria-pressed={rapido === e.chave} onClick={() => setRapido(e.chave)}>
+                {e.rotulo} <span className="font-bold tabular-nums">{e.n}</span>
+              </Button>
+            ))}
+            {filtroForaDasEtiquetas && (
+              <Button className="min-h-11 flex-auto rounded-full" aria-label={`Remover filtro: ${rotuloDoFiltro(rapido)}`} onClick={() => setRapido("todos")}>
+                {rotuloDoFiltro(rapido)} <span aria-hidden>✕</span>
+              </Button>
+            )}
+          </div>
+        ) : (
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-3">
             <p className="whitespace-nowrap text-sm font-medium text-foreground">
@@ -511,8 +535,9 @@ export function GestaoView() {
               )}
             </div>
           </div>
-          {!isMobile && acoesDaLista}
+          {acoesDaLista}
         </div>
+        )}
       </div>
 
       {tasksQuery.data?.truncated && (

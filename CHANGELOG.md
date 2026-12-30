@@ -4,6 +4,12 @@ Todas as mudanças relevantes do Chamados de TI. Formato baseado em [Keep a Chan
 
 > Gerado em 22/12/2026 a partir das tags e dos commits (`feat`, `fix`, `refactor`, `perf`; `docs`, `chore` e `test` ficam de fora). A versão vive em `frontend/package.json` e nas tags `vX.Y.Z`. Daqui em diante, atualizar a cada versão.
 
+## [1.60.0] - 2026-12-30
+
+### Alterado
+- painel no celular: situações viram etiquetas com a contagem de chamados, e cada chamado da fila fica num cartão com o botão de ação na largura toda
+- o "Limpar" aparece mesmo com os filtros fechados
+
 ## [1.59.0] - 2026-12-29
 
 ### Adicionado

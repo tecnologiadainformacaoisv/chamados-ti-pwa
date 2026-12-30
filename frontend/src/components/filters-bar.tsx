@@ -94,7 +94,7 @@ export function FiltersBar({
       </div>
   )
   const botaoLimpar = (filtrosAtivos > 0 || busca) && (
-        <Button variant="ghost" size="sm" onClick={limpar} className="gap-1 text-muted-foreground">
+        <Button variant="ghost" size="sm" onClick={limpar} className={`gap-1 text-muted-foreground ${compacto ? "min-h-11" : ""}`}>
           <X className="h-3.5 w-3.5" /> Limpar
         </Button>
       )
@@ -104,10 +104,12 @@ export function FiltersBar({
       <div className="flex flex-col gap-2 rounded-lg border border-border bg-card p-2.5 shadow-sm">
         <div className="flex items-center gap-2">
           {campoBusca}
-          <Button variant="outline" className="min-h-11 shrink-0 gap-1.5" aria-expanded={aberto} aria-controls="painel-filtros" onClick={() => setAberto((v) => !v)}>
+          <Button variant="outline" className="min-h-11 shrink-0 gap-1.5" aria-expanded={aberto} aria-controls={aberto ? "painel-filtros" : undefined} onClick={() => setAberto((v) => !v)}>
             <SlidersHorizontal className="h-4 w-4" aria-hidden /> Filtros{filtrosAtivos > 0 ? ` (${filtrosAtivos})` : ""}
           </Button>
         </div>
+        {/* Com o painel fechado, o "Limpar" continua à mão. */}
+        {!aberto && botaoLimpar && <div>{botaoLimpar}</div>}
         {aberto && (
           <div id="painel-filtros" className="flex flex-col gap-2.5 border-t border-border pt-2.5">
             <div className="flex flex-wrap items-center gap-2">
