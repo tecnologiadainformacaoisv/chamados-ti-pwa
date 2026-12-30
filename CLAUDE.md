@@ -23,7 +23,7 @@ Canal formal para o colaborador abrir e acompanhar chamados de suporte à TI, co
 - Conventional Commits (`feat:`, `fix:`, `docs:`, `chore:`, `refactor:`, `test:`), em português.
 - **LGPD / repositório público:** nada de nome de pessoa, e-mail, telefone, IP, número de série ou chave. Usar papéis. Segredos só como secrets do Worker ou do GitHub; o backup local fica em `SEGREDOS-LOCAIS.md` (no `.gitignore`, nunca versionar).
 - Sem aviso por WhatsApp (decisão do usuário). Escapar com `escHtml()`/React qualquer dado do usuário.
-- Testes: `npm test` na raiz (Worker, camada D1, R2, app antigo: 457 passam). Front: `cd frontend && npm run lint && npm run build`; E2E: `npm run test:e2e`. Rodar o `revisor` depois de mexer em código.
+- Testes: `npm test` na raiz (Worker, camada D1, R2, app antigo: 474 passam). Front: `cd frontend && npm run lint && npm run build`; E2E: `npm run test:e2e`. Rodar o `revisor` depois de mexer em código.
 
 ## Infraestrutura
 

@@ -5,9 +5,10 @@
 
 ## Estado agora
 
-- Versão **1.61.1** (30/12/2026, correções do Inventário e do "passar conta"; a 1.61.0 trouxe o redesign do celular etapa 2) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, alinhada com `origin/main`. Deploys e E2E do GitHub verdes.
-- `npm test`: 473 passam. E2E completo: 502 passam, 66 pulados. E2E local completo roda em ~8 min; a única falha era um seletor ambíguo do próprio teste da tela inicial, corrigido.
-- Nada sem commit neste repositório. Fora dele (raiz `Desenvolvimento/`, não é repositório): documento de infraestrutura para o gestor em `docs/infraestrutura/documentos/`.
+- Versão **1.61.1** no ar em `chamados.institutosaovicente.com.br` (site e Worker). Branch `main`, alinhada com `origin/main`, tag `v1.61.1`. Deploys e E2E do GitHub verdes.
+- `npm test`: 474 passam. E2E completo local: 513 passam, 75 pulados (~9 min).
+- Branch local `fix/telefones-fora-do-codigo`, **não publicado**. Nada sem commit na `main`.
+- Fora do repositório (raiz `Desenvolvimento/`): documento de infraestrutura para o gestor em `docs/infraestrutura/documentos/`.
 
 ## Feito nesta sessão
 
@@ -22,8 +23,9 @@
 - 23/12: contato do VAPID virou a URL do sistema; e-mail pessoal removido do histórico dos repositórios públicos; ClickUp desvinculada; setores do D1 corrigidos.
 - 28/12: `/bom` de abertura, `docs/sessao.md` atualizado, e criado o PDF oficial da estrutura de infraestrutura para o gestor (5 páginas, timbrado oficial do instituto, sem senha, IP nem nome de pessoa). Fica na raiz, em `docs/infraestrutura/documentos/` (fonte HTML + PDF). O texto diz que a retirada dos telefones do código público está "em andamento".
 
-- 30/12: **v1.61.1**, saíram da revisão de Inventário e Controle de Acessos. Ficaram abertos: apagar ficha deixa nome e e-mail em máquina ligada só pelo e-mail; troca de e-mail em Usuários pode dessincronizar ficha e máquina; item removido prende o tombamento; e saber se o histórico de chamados é do cargo ou da pessoa quando a conta passa.
-- Telefones fora do código: pronto no branch `fix/telefones-fora-do-codigo`, sem publicar (espera o ok para gravar os números no banco). Ao publicar, vira 1.61.2.
+- 30/12: **v1.60.1**, menu do celular fecha ao escolher e textos deixam de ser cortados.
+- 30/12: **v1.61.0**, redesign do celular etapa 2: barra inferior (`barra-inferior.tsx`), chamado em tela cheia (`detalhe-chamado.tsx`), "voltar" fecha um nível (`use-voltar-fecha.ts`).
+- 30/12: revisão do Inventário e do Controle de Acessos (`revisor`, sem crítico) e **v1.61.1** com os dois avisos corrigidos: "Passar conta" trava a senha e derruba as sessões de quem saiu (`push-worker.js`, selo "Bloqueado: resetar senha" em `usuarios-view.tsx`); editar equipamento grava só o que mudou (`equipamento-form.tsx`). O bloqueio vale só para passagens feitas a partir de agora. Nenhum dado de produção gravado nessa publicação.
 
 ## Decisões
 
@@ -31,18 +33,20 @@
 - Gestor pediu a estrutura atual antes de assumir a parte de infraestrutura, para não ir longe demais e gerar retrabalho.
 - Inventário de TI entra no Chamados, usando o arquivo da pasta compartilhada da conta da TI no Drive; prioridade alta.
 - Redesign mobile do painel: as duas etapas estão no ar (v1.60.0 e v1.61.0).
-- Telefones: tirar do código público com rota pública para o número padrão do login (ver pendência 1). Ainda não executado.
+- Telefones: tirar do código público com rota pública para o número padrão do login. Código pronto no branch; publicar e gravar os números **ainda não aprovado**.
 
 ## Pendências
 
-1. 🔴 **Telefones de WhatsApp** dos atendentes em `frontend/src/lib/constants.ts` (mapa por ID e número padrão), usados em `ticket-helpers.ts` (`waNumberForTask`) e `solicitante-setup.tsx` ("esqueci a senha", antes da sessão). Plano: tabela `operador_contato`, `POST /admin/operadores` aceitar o número, `/api/my-tasks` devolver, rota pública `GET /api/contato-ti` (com `X-App-Secret`) para o login, front com mapa mutável. Semear os números no D1 por `curl`, sem gravar no repositório. Versão `fix:` 1.56.4, CHANGELOG, revisor, E2E. O front antigo da raiz (`js/`, `index.html`) fica para a fase 4. Quem age: Claude, com o ok do usuário.
-2. 🟡 **Inventário, conferir na tela:** o usuário ainda precisa dizer se as 9 impressoras locadas da planilha existem (ficaram de fora), a série do servidor, o tipo de 1 item que entrou como "Outro" e os 2 responsáveis sem e-mail. Também: busca digitável no seletor de pessoas (sugestão do `ux-revisor`) e, mais tarde, juntar Usuários à ficha (mexe no login).
-3. 🟡 **Redesign mobile:** etapas 1 e 2 no ar; falta o retorno do usuário no aparelho. Em aberto: "Retomar" sem Desfazer; o "voltar" nos demais diálogos (alerta de chamado novo, paleta, outras seções) ainda sai do painel; no "Gerenciar", voltar descarta o texto não salvo, como o Escape no computador.
-4. 🟡 Entregar o PDF ao gestor (decisão do usuário) e ajustar a frase dos telefones se a pendência 1 sair antes.
-5. 🟡 Agente de toners permanente e IP fixo nas impressoras.
-6. 💡 `garantirNomesOperadores` ainda roda antes do `isStaff` em `handleAdminRegistrarRecarga` e `handleAdminMudarStatusSolicitacao`; falta teste de operador escrevendo nota com a tabela `operadores` vazia.
-7. 💡 Fase 4 (arquivar front antigo) e fase 5 (migração de conta GitHub): em espera pela diretoria.
-8. Registrar na raiz: nada novo a gravar além do que já está em `docs/PLANO-ORGANIZACAO.md`.
+1. 🔴 **Telefones de WhatsApp** dos atendentes ainda no código da `main`. Pronto no branch `fix/telefones-fora-do-codigo` (tabela `operador_contato`, `whatsapp` em `POST /admin/operadores`, `GET /api/contato-ti`). Falta: rebase na `main`, renumerar para **1.61.2** (conflita em CHANGELOG, `package.json` e `CLAUDE.md`), testar, publicar e gravar os 2 números no D1 (os atuais estão em `constants.ts` da `main`; gravar antes de o front novo entrar). Os números continuam no front antigo, num teste e no histórico do Git. Quem decide: usuário.
+2. 🟡 **Regra a decidir:** quando um e-mail passa para outra pessoa, o histórico de chamados, solicitações e avaliações acompanha o cargo (como hoje) ou fica com a pessoa? Quem decide: usuário.
+3. 🟡 **Achados da revisão, sem correção:** apagar ficha deixa nome e e-mail na máquina ligada só pelo e-mail; trocar e-mail em Usuários pode dessincronizar ficha e máquina; item removido prende o tombamento. 💡 A API aceita `responsavel` direto; apagar solicitante não limpa histórico de nome combinado; a importação pode duplicar ficha sem e-mail.
+4. 🟡 **Inventário, conferir na tela** (usuário): se as 9 impressoras locadas existem, a série do servidor, o item "Outro", 2 responsáveis sem e-mail, 6 pessoas sem unidade. Sugestão aberta: busca digitável no seletor de pessoas.
+5. 🟡 **Redesign mobile:** falta o retorno do usuário no aparelho. Em aberto: "Retomar" sem Desfazer; "voltar" nos demais diálogos ainda sai do painel; no "Gerenciar", voltar descarta texto não salvo.
+6. 🟡 Controle de Acessos: 11 fichas em "Revisar" (Titan e OMIE); falta atualizar o portfólio da raiz e aposentar o painel local depois de o usuário usar a aba.
+7. 🟡 Entregar o PDF ao gestor (usuário); ajustar a frase dos telefones se a pendência 1 sair antes.
+8. 🟡 Agente de toners permanente e IP fixo nas impressoras.
+9. 💡 `garantirNomesOperadores` roda antes do `isStaff` em duas rotas; falta teste de operador escrevendo nota com `operadores` vazia.
+10. 💡 Fases 4 e 5: em espera pela diretoria.
 
 ## Armadilhas
 
@@ -62,6 +66,6 @@
 
 ## Como retomar
 
-1. `/bom` e `git status`; confirmar que o site está 200 e `/admin/me` devolve os operadores.
-2. Controle de Acessos: 115 fichas gravadas em 29/12 e conferidas; 11 em "Revisar", para a TI tratar no Titan e no OMIE. Falta o fechamento (portfólio da raiz e aposentar o painel local depois de o usuário usar a aba). Completar os itens do inventário que o usuário responder (pendência 2).
-3. Depois, iniciar a etapa 1 do redesign mobile.
+1. `/bom` e `git status`; confirmar site 200.
+2. Perguntar se pode publicar os telefones (pendência 1) e qual a regra do histórico (pendência 2).
+3. Ouvir o retorno do usuário sobre o celular e a conferência das máquinas.
