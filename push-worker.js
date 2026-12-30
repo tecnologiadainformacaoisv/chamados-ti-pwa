@@ -628,7 +628,7 @@ function timingSafeEqual(a, b) {
   return diff === 0;
 }
 
-async function setAuthRecord(name, password, env) {
+async function setAuthRecord(name, password, env, lastLoginAt = Date.now(), bloqueado = false) {
   const saltBytes = crypto.getRandomValues(new Uint8Array(16));
   const record = {
     algo: 'pbkdf2-sha256',
@@ -636,7 +636,8 @@ async function setAuthRecord(name, password, env) {
     salt: bytesToUrlB64(saltBytes),
     hash: await pbkdf2Hash(password, saltBytes, PBKDF2_ITERATIONS),
     createdAt: Date.now(),
-    lastLoginAt: Date.now(),
+    lastLoginAt,
+    ...(bloqueado && { bloqueado: true }),
   };
   await env.SUBSCRIPTIONS.put(`auth_${name}`, JSON.stringify(record));
 }
@@ -1086,6 +1087,7 @@ async function handleAdminListUsers(request, env) {
         name: key.name.slice('auth_'.length),
         createdAt: record.createdAt ?? null,
         lastLoginAt: record.lastLoginAt ?? null,
+        bloqueado: !!record.bloqueado,
       });
     }
     cursor = list.list_complete ? undefined : list.cursor;
@@ -3941,10 +3943,17 @@ async function handleAdminPassarConta(request, env, id) {
       .bind(JSON.stringify([id]), de.nome, agora, de.email),
     ...await stmtsMaquinas(env, { [id]: { email: null }, ...(ocupa && { [para.id]: { email: de.email } }) }, autor),
   );
-  await db.batch(stmts);
-  // Quem saiu da conta não continua logado com ela no Chamados. A senha a TI troca em Usuários.
+  // Quem saiu da conta não entra mais com ela no Chamados. Apagar a senha não bastaria: com o mesmo
+  // e-mail a pessoa faria o "primeiro acesso" de novo. Fica uma senha que ninguém conhece até a TI
+  // redefinir em Usuários; a inscrição de avisos e as sessões abertas caem junto. Vem ANTES da gravação:
+  // se algo falhar no meio, a conta fica travada e a passagem pode ser repetida.
   const { results: cadastros } = await db.prepare('SELECT name FROM solicitantes WHERE LOWER(TRIM(email)) = ?').bind(de.email).all();
-  for (const s of cadastros || []) await revokeSessions(env, s.name);
+  for (const s of cadastros || []) {
+    await setAuthRecord(s.name, bytesToUrlB64(crypto.getRandomValues(new Uint8Array(32))), env, null, true);
+    await env.SUBSCRIPTIONS.delete(`usub_${s.name}`);
+    await revokeSessions(env, s.name);
+  }
+  await db.batch(stmts);
   return jsonRes({ ok: true });
 }
 

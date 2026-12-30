@@ -84,6 +84,28 @@ test.describe("Inventário", () => {
     await expect(dialogo.getByRole("alert")).toContainText("já existe um equipamento com esse tombamento")
   })
 
+  // Outro aparelho pode ter editado a mesma máquina: mandar o formulário inteiro desfazia a edição.
+  test("salvar manda só o que foi mudado; sem mudança, não grava nada", async ({ page }) => {
+    await abrir(page)
+    const enviados: Record<string, unknown>[] = []
+    await page.route(/\/admin\/equipamentos\/e1$/, (route) => {
+      if (route.request().method() !== "POST") return route.fallback()
+      enviados.push(route.request().postDataJSON())
+      return route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ ok: true }) })
+    })
+    const dialogo = page.getByRole("dialog")
+    await page.getByRole("button", { name: /F 0001/ }).click()
+    await dialogo.getByLabel("Local").fill("Sala nova")
+    await dialogo.getByRole("button", { name: "Salvar" }).click()
+    await expect(dialogo).toHaveCount(0)
+    expect(enviados).toEqual([{ local: "Sala nova" }])
+
+    await page.getByRole("button", { name: /F 0001/ }).click()
+    await dialogo.getByRole("button", { name: "Salvar" }).click()
+    await expect(dialogo).toHaveCount(0)
+    expect(enviados).toHaveLength(1)
+  })
+
   test("editar abre preenchido e 'Remover da lista' pede confirmação e manda ativo:false", async ({ page }) => {
     await abrir(page)
     let enviado: Record<string, unknown> | null = null

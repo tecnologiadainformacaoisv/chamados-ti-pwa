@@ -4,6 +4,12 @@ Todas as mudanças relevantes do Chamados de TI. Formato baseado em [Keep a Chan
 
 > Gerado em 22/12/2026 a partir das tags e dos commits (`feat`, `fix`, `refactor`, `perf`; `docs`, `chore` e `test` ficam de fora). A versão vive em `frontend/package.json` e nas tags `vX.Y.Z`. Daqui em diante, atualizar a cada versão.
 
+## [1.61.1] - 2026-12-30
+
+### Corrigido
+- Passar conta: quem saiu não entra mais no Chamados com o e-mail passado, nem refaz o primeiro acesso. A conta fica bloqueada até a TI redefinir a senha em Usuários.
+- Inventário: salvar um equipamento grava só o que foi alterado, sem desfazer a edição feita em outro aparelho.
+
 ## [1.61.0] - 2026-12-30
 
 ### Adicionado

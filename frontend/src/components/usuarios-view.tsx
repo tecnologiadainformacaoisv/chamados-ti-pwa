@@ -183,9 +183,11 @@ Apagar tudo mesmo?`)
     return p.visivel === 1 ? "ativo" : "segundo-plano"
   }
   const totalOnline = todos.filter((s) => s.ativo === 1 && estadoPresenca(s.name) !== "offline").length
+  const bloqueados = new Set((usersQuery.data?.users ?? []).filter((u) => u.bloqueado).map((u) => u.name))
   const comSenha = new Set((usersQuery.data?.users ?? []).map((u) => u.name))
-  const totalAcessaram = todos.filter((s) => comSenha.has(s.name)).length
-  const porAcesso = soAcessaram ? solicitantes.filter((s) => comSenha.has(s.name)) : solicitantes
+  const acessou = (s: AdminSolicitante) => comSenha.has(s.name) && !bloqueados.has(s.name)
+  const totalAcessaram = todos.filter(acessou).length
+  const porAcesso = soAcessaram ? solicitantes.filter(acessou) : solicitantes
   const visiveis = soOnline ? porAcesso.filter((s) => estadoPresenca(s.name) !== "offline") : porAcesso
   // Quem já acessou sobe pro topo (pedido 2026-11-11); sort estável mantém a ordem alfabética
   // dentro de cada grupo.
@@ -337,8 +339,8 @@ Apagar tudo mesmo?`)
                       {editando && emailError && <p className="mt-1 text-xs text-destructive">{emailError}</p>}
                     </td>
                     <td className="px-3 py-2">
-                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${registrou ? "bg-emerald-500/15 text-emerald-700" : "bg-muted text-muted-foreground"}`}>
-                        {registrou ? "Já acessou" : "Aguardando 1º acesso"}
+                      <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${bloqueados.has(s.name) ? "bg-amber-500/15 text-amber-700" : registrou ? "bg-emerald-500/15 text-emerald-700" : "bg-muted text-muted-foreground"}`}>
+                        {bloqueados.has(s.name) ? "Bloqueado: resetar senha" : registrou ? "Já acessou" : "Aguardando 1º acesso"}
                       </span>
                     </td>
                     <td className="px-3 py-2 text-muted-foreground"><span className="text-xs md:hidden">Desde </span>{fmtDate(s.created_at)}</td>

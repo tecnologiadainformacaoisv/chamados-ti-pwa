@@ -5,7 +5,7 @@
 
 ## Estado agora
 
-- Versão **1.61.0** (30/12/2026, redesign do celular etapa 2: barra inferior e chamado em tela cheia) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, alinhada com `origin/main`. Deploys e E2E do GitHub verdes.
+- Versão **1.61.1** (30/12/2026, correções do Inventário e do "passar conta"; a 1.61.0 trouxe o redesign do celular etapa 2) no ar em `chamados.institutosaovicente.com.br`. Branch `main`, alinhada com `origin/main`. Deploys e E2E do GitHub verdes.
 - `npm test`: 473 passam. E2E completo: 502 passam, 66 pulados. E2E local completo roda em ~8 min; a única falha era um seletor ambíguo do próprio teste da tela inicial, corrigido.
 - Nada sem commit neste repositório. Fora dele (raiz `Desenvolvimento/`, não é repositório): documento de infraestrutura para o gestor em `docs/infraestrutura/documentos/`.
 
@@ -21,6 +21,9 @@
 - 23/12: nomes dos atendentes saíram do código. Tabela `operadores` no D1 (`POST /admin/operadores`, só admin); nomes chegam ao painel por `/admin/me` e ao solicitante por `/api/my-tasks`. Sem nome cadastrado aparece "Operador #id". Os 2 nomes já estão em produção.
 - 23/12: contato do VAPID virou a URL do sistema; e-mail pessoal removido do histórico dos repositórios públicos; ClickUp desvinculada; setores do D1 corrigidos.
 - 28/12: `/bom` de abertura, `docs/sessao.md` atualizado, e criado o PDF oficial da estrutura de infraestrutura para o gestor (5 páginas, timbrado oficial do instituto, sem senha, IP nem nome de pessoa). Fica na raiz, em `docs/infraestrutura/documentos/` (fonte HTML + PDF). O texto diz que a retirada dos telefones do código público está "em andamento".
+
+- 30/12: **v1.61.1**, saíram da revisão de Inventário e Controle de Acessos. Ficaram abertos: apagar ficha deixa nome e e-mail em máquina ligada só pelo e-mail; troca de e-mail em Usuários pode dessincronizar ficha e máquina; item removido prende o tombamento; e saber se o histórico de chamados é do cargo ou da pessoa quando a conta passa.
+- Telefones fora do código: pronto no branch `fix/telefones-fora-do-codigo`, sem publicar (espera o ok para gravar os números no banco). Ao publicar, vira 1.61.2.
 
 ## Decisões
 

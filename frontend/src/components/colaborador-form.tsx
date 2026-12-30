@@ -283,7 +283,7 @@ function Vinculos({ ficha, pessoas, onAbrirFicha, onAbrirMaquina, onMudou, onErr
               <Button
                 variant="outline"
                 disabled={!recebe || passar.isPending}
-                onClick={() => window.confirm(`Passar ${ficha.email} (com Titan e OMIE) de ${ficha.nome} para ${recebe!.nome}?${recebe!.email ? ` Como ${recebe!.nome} já tem e-mail, esta vira uma conta adicional.` : ""}${ficha.chamados ? " A sessão aberta no Chamados com este e-mail será encerrada." : ""}`) && passar.mutate()}
+                onClick={() => window.confirm(`Passar ${ficha.email} (com Titan e OMIE) de ${ficha.nome} para ${recebe!.nome}?${recebe!.email ? ` Como ${recebe!.nome} já tem e-mail, esta vira uma conta adicional.` : ""}${ficha.chamados ? " O acesso ao Chamados com este e-mail fica bloqueado até a senha ser redefinida em Usuários." : ""}`) && passar.mutate()}
               >
                 Passar conta
               </Button>
@@ -291,7 +291,7 @@ function Vinculos({ ficha, pessoas, onAbrirFicha, onAbrirMaquina, onMudou, onErr
           )}
           {passar.isSuccess && (
             <p role="status" className="text-sm font-medium">
-              Conta passada.{passar.data && " Agora, em Usuários, troque o nome do cadastro e redefina a senha."}
+              Conta passada.{passar.data && " Agora, em Usuários, redefina a senha; o nome do cadastro muda no primeiro acesso."}
             </p>
           )}
         </section>

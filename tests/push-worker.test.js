@@ -2948,6 +2948,27 @@ async function test(name, fn) {
     assert.deepStrictEqual([s.equipamentos.length, s.gmail, e.equipamentos.length, e.gmail, e.email], [1, 'pessoal@exemplo.com', 0, null, email]);
   });
 
+  await test('acessos: passar conta trava a senha; quem saiu não entra nem refaz o primeiro acesso', async () => {
+    const env = eqEnv();
+    const email = emailFor('Saiu Da Conta');
+    await d1CreateSolicitante(env, 'Saiu Da Conta', email);
+    const app = (rota, corpo, ip) => worker.fetch(req('POST', rota, { headers: { ...SECRET_HEADERS, 'CF-Connecting-IP': ip }, body: JSON.stringify(corpo) }), env);
+    const primeiro = { email, nome: 'Saiu Da Conta', password: 'senhaboa123' };
+    assert.strictEqual((await app('/auth/register', primeiro, '10.6.8.1')).status, 200);
+    await env.SUBSCRIPTIONS.put('usub_Saiu Da Conta', '{}');
+    const nova = async (d) => (await (await eqPost(env, '/admin/colaboradores', d)).json()).id;
+    const [sai, entra] = [await nova({ nome: 'Saiu Da Conta', email }), await nova({ nome: 'Entrou' })];
+    assert.strictEqual((await eqPost(env, `/admin/colaboradores/${sai}/passar-conta`, { para: entra })).status, 200);
+    const usuarios = await (await eqGet(env, '/admin/users')).json();
+    assert.strictEqual(usuarios.users.find(u => u.name === 'Saiu Da Conta').bloqueado, true, 'a tela Usuários precisa saber que está bloqueado');
+    assert.strictEqual((await app('/auth/login', { email, password: 'senhaboa123' }, '10.6.8.2')).status, 401, 'senha antiga não vale');
+    assert.strictEqual((await app('/auth/register', { ...primeiro, password: 'outrasenha123' }, '10.6.8.3')).status, 409, 'não dá para criar senha nova');
+    assert.ok(!(await env.SUBSCRIPTIONS.get('usub_Saiu Da Conta')), 'o aparelho antigo para de receber aviso');
+    // A TI redefine em Usuários e quem recebeu o e-mail faz o primeiro acesso.
+    assert.strictEqual((await eqPost(env, `/admin/users/${encodeURIComponent('Saiu Da Conta')}/reset-senha`, {})).status, 200);
+    assert.strictEqual((await app('/auth/register', { email, nome: 'Entrou Agora', password: 'senhanova123' }, '10.6.8.4')).status, 200);
+  });
+
   await test('acessos x inventário: máquina de duas pessoas aparece para as duas ao abrir chamado, e só para elas', async () => {
     const env = eqEnv();
     const entra = async (nome, ip) => {

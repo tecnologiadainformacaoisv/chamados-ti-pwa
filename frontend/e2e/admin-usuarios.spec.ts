@@ -139,6 +139,22 @@ test.describe("Usuários (gestão de solicitantes)", () => {
 
   // Login por e-mail (2026-09-16, pedido da diretoria) — a tela ganhou edição de
   // e-mail inline, status de cadastro (cruzando GET /admin/users) e "Resetar senha".
+  test("conta travada pela passagem aparece como bloqueada, não como quem já acessou", async ({ page }) => {
+    await mockAdminRoutes(page)
+    const json = (body: unknown) => ({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) })
+    await page.route("**/admin/solicitantes", (route) =>
+      route.request().method() === "GET" ? route.fulfill(json({ solicitantes: [{ name: "Conta Travada", ativo: 1, created_at: 1 }] })) : route.fallback(),
+    )
+    await page.route("**/admin/users", (route) =>
+      route.request().method() === "GET" ? route.fulfill(json({ total: 1, users: [{ name: "Conta Travada", createdAt: 1, lastLoginAt: null, bloqueado: true }] })) : route.fallback(),
+    )
+    await gotoAdminLoggedIn(page)
+    await abrirSecaoAdmin(page, "Usuários")
+    const linha = page.locator("tr", { hasText: "Conta Travada" })
+    await expect(linha.getByText("Bloqueado: resetar senha")).toBeVisible()
+    await expect(linha.getByText("Já acessou")).toHaveCount(0)
+  })
+
   test("mostra status 'Já acessou' pra quem tem senha, 'Aguardando 1º acesso' pra quem não tem", async ({ page }) => {
     await mockAdminRoutes(page)
     await page.route("**/admin/solicitantes", (route) => {

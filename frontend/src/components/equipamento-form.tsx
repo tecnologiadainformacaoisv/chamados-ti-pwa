@@ -110,29 +110,41 @@ export function EquipamentoForm({ equipamento, onAbrirPessoa, onClose }: { equip
   const pedeUnidade = !comPessoa || (!!primeira && !primeira.unidade)
   const set = <K extends keyof Estado>(k: K, v: Estado[K]) => setF((x) => ({ ...x, [k]: v }))
 
+  // O que este formulário grava, a partir de um estado dele.
+  const corpo = (v: Estado) => ({
+    tombamento: nuloSeVazio(v.tombamento), tipo: v.tipo, marca: nuloSeVazio(v.marca), modelo: nuloSeVazio(v.modelo),
+    numero_serie: nuloSeVazio(v.numero_serie), origem: v.origem,
+    fornecedor: v.origem === "locado" ? nuloSeVazio(v.fornecedor) : null,
+    // Com pessoa escolhida, setor e unidade vêm da ficha (o Worker copia).
+    ...(pedeSetor ? { setor: v.setor === SEM_SETOR ? null : Number(v.setor) } : {}),
+    ...(pedeUnidade ? { municipio: nuloSeVazio(v.municipio) } : {}),
+    local: nuloSeVazio(v.local), ip: nuloSeVazio(v.ip), status: v.status,
+    observacao: nuloSeVazio(v.observacao),
+    identificacao: nuloSeVazio(v.identificacao),
+    anydesk: nuloSeVazio(v.anydesk), hostname: nuloSeVazio(v.hostname), configuracao: nuloSeVazio(v.configuracao),
+    so: nuloSeVazio(v.so), office: nuloSeVazio(v.office),
+    padronizado: v.padronizado === NAO_INFORMADO ? null : v.padronizado === "sim",
+    inventariado_em: campoParaData(v.inventariado_em),
+  })
+  // Na edição vai só o que mudou nesta tela: mandar tudo desfazia o que outro aparelho gravou
+  // depois que o formulário foi aberto.
+  const alterados = () => {
+    const novo = corpo(f)
+    if (!equipamento) return { ...novo, ...(mudouPessoas ? { pessoas: f.pessoas } : {}) }
+    const antes: Record<string, unknown> = corpo(original)
+    return {
+      ...(Object.fromEntries(Object.entries(novo).filter(([k, v]) => v !== antes[k])) as Partial<typeof novo>),
+      ...(mudouPessoas ? { pessoas: f.pessoas } : {}),
+    }
+  }
+
   const salvar = useMutation({
     // Remover manda só isso: não grava junto edições que a pessoa não salvou.
-    mutationFn: (extra?: { ativo: boolean }) =>
-      salvarEquipamento(
-        secret,
-        extra ?? {
-          tombamento: nuloSeVazio(f.tombamento), tipo: f.tipo, marca: nuloSeVazio(f.marca), modelo: nuloSeVazio(f.modelo),
-          numero_serie: nuloSeVazio(f.numero_serie), origem: f.origem,
-          fornecedor: f.origem === "locado" ? nuloSeVazio(f.fornecedor) : null,
-          // Com pessoa escolhida, setor e unidade vêm da ficha (o Worker copia).
-          ...(pedeSetor ? { setor: f.setor === SEM_SETOR ? null : Number(f.setor) } : {}),
-          ...(pedeUnidade ? { municipio: nuloSeVazio(f.municipio) } : {}),
-          ...(mudouPessoas ? { pessoas: f.pessoas } : {}),
-          local: nuloSeVazio(f.local), ip: nuloSeVazio(f.ip), status: f.status,
-          observacao: nuloSeVazio(f.observacao),
-          identificacao: nuloSeVazio(f.identificacao),
-          anydesk: nuloSeVazio(f.anydesk), hostname: nuloSeVazio(f.hostname), configuracao: nuloSeVazio(f.configuracao),
-          so: nuloSeVazio(f.so), office: nuloSeVazio(f.office),
-          padronizado: f.padronizado === NAO_INFORMADO ? null : f.padronizado === "sim",
-          inventariado_em: campoParaData(f.inventariado_em),
-        },
-        equipamento?.id,
-      ),
+    mutationFn: async (extra?: { ativo: boolean }) => {
+      const dados = extra ?? alterados()
+      if (Object.keys(dados).length === 0) return { ok: true }
+      return salvarEquipamento(secret, dados, equipamento?.id)
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["equipamentos"] })
       qc.invalidateQueries({ queryKey: ["equipamento-eventos"] })

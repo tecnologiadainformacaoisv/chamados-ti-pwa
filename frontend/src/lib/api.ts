@@ -270,7 +270,7 @@ export async function fetchAdminSolicitantes(secret: string): Promise<{ solicita
 // senha cadastrada (registrou pelo menos uma vez). Cruza com AdminSolicitante pra
 // mostrar "cadastro pendente" vs "já acessou" na mesma tabela — nunca devolve
 // hash/salt de senha, só metadados (ver handleAdminListUsers em push-worker.js).
-export type AdminUser = { name: string; createdAt: number | null; lastLoginAt: number | null }
+export type AdminUser = { name: string; createdAt: number | null; lastLoginAt: number | null; bloqueado?: boolean }
 
 // Presença (2026-11-17): último sinal de vida de cada aba de solicitante. `agora` é a hora
 // do servidor (o painel não depende do relógio do computador da TI).
